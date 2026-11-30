@@ -44,9 +44,9 @@ Download the app from Google Play Store:
 ### Limitations 🚧
 1. Right now, screen lock using Google's [recommended](https://developer.android.com/develop/background-work/background-tasks/awake/screen-on) **`FLAG_KEEP_SCREEN_ON`** may **not** work on some on e-Ink tablet due to strict battery optimization. So, if you plan to keep the screen on indefinitely, you should set that in the device settings.
     * On normal Android tablet or device, screen wake lock should ideally work. However it's not recommended to use it without device being always plugged-in 🔌.
-2. The app uses Android WorkManager to schedule refresh jobs. Periodic work is rounded up to a minimum of ⏰ `15 min`, and the scheduler adds a `60 s` buffer before enqueuing the job. So if your TRMNL is configured to refresh every `5 min`, the Android app will still wait for the WorkManager minimum.
-    * This can be overcome by using custom scheduling logic or by not using `WorkManager`. However, this is an OS-optimized and reliable way to refresh images periodically.
-    * Imagine a user running the app on an Android phone or tablet. When the app is in the background (e.g., the screen is off), it avoids unnecessary image refresh calls, conserving the user's battery. These optimizations are built into `WorkManager`.
+2. **Background refresh minimum (`15 min`)**: When the app is in the background or the screen is off, the app relies on Android `WorkManager` to conserve battery. `WorkManager` enforces an OS-level minimum of ⏰ `15 min` for periodic work (plus a `60 s` buffer before enqueuing).
+    * **While the display screen is active on screen**, sub-15-minute refresh intervals (such as TRMNL+ `5 min` or custom BYOS `1–5 min`) refresh at the exact server-configured interval via a lifecycle-scoped foreground ticker, and automatically catch up on resume if the cached image is stale.
+    * When the app is backgrounded or the screen turns off, the foreground ticker pauses automatically and `WorkManager` handles background refreshes at the 15-minute floor to preserve battery life.
 3. App has minimum version requirement of **`9.0`**, see [discussion](https://github.com/usetrmnl/trmnl-android/issues/101#issuecomment-4182812396) for more info.
 
 
