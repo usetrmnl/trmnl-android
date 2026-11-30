@@ -55,6 +55,12 @@ class Sub15MinRefreshTicker(
         private const val TAG = "Sub15MinTicker"
         internal const val POLL_DELAY_UNDER_MINUTE_MS = 1_000L
         internal const val POLL_DELAY_DEFAULT_MS = 5_000L
+
+        /**
+         * Tolerance window for treating a stored timestamp as ahead of current wall-clock time
+         * (e.g. minor thread interleaving vs. an actual backwards NTP/timezone clock jump).
+         */
+        internal const val CLOCK_JUMP_TOLERANCE_MS = 5_000L
         private val DATE_TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM dd 'at' hh:mm:ss a")
     }
 
@@ -149,10 +155,16 @@ class Sub15MinRefreshTicker(
                 return@channelFlow
             }
 
+            val initialNow = clock()
             val initialMetadata = imageMetadataStore.imageMetadataFlow.firstOrNull()
-            // Initialize or advance the reference timestamp without regressing a newer failure-backoff timestamp
+            // Initialize or advance the reference timestamp without regressing a newer failure-backoff timestamp.
+            // If a stored timestamp is in the future (backwards wall-clock / NTP jump), reset instead of wedging.
             lastTimestampRef.updateAndGet { current ->
-                maxOf(current, initialMetadata?.timestamp ?: clock())
+                mergeReferenceTimestamp(
+                    current = current,
+                    candidate = initialMetadata?.timestamp ?: initialNow,
+                    now = initialNow,
+                )
             }
 
             coroutineScope {
@@ -160,7 +172,15 @@ class Sub15MinRefreshTicker(
                     launch {
                         imageMetadataStore.imageMetadataFlow.collect { metadata ->
                             if (metadata != null) {
-                                val updated = lastTimestampRef.updateAndGet { current -> maxOf(current, metadata.timestamp) }
+                                val now = clock()
+                                val updated =
+                                    lastTimestampRef.updateAndGet { current ->
+                                        mergeReferenceTimestamp(
+                                            current = current,
+                                            candidate = metadata.timestamp,
+                                            now = now,
+                                        )
+                                    }
                                 Timber.tag(TAG).d("Updated last image timestamp from store: $updated (emitted=${metadata.timestamp})")
                             }
                         }
@@ -170,18 +190,29 @@ class Sub15MinRefreshTicker(
 
                 while (isActive) {
                     val now = clock()
-                    val lastTimestamp = lastTimestampRef.get()
+                    val lastTimestamp =
+                        lastTimestampRef.updateAndGet { current ->
+                            if (current - now > CLOCK_JUMP_TOLERANCE_MS) {
+                                Timber.tag(TAG).w(
+                                    "Detected backwards clock jump (lastTimestamp=$current > now=$now); resetting ticker reference.",
+                                )
+                                now
+                            } else {
+                                current
+                            }
+                        }
                     val nextRefreshTimeMillis = lastTimestamp + (intervalSeconds * 1000L)
                     val remainingMillis = nextRefreshTimeMillis - now
 
                     if (remainingMillis <= 0) {
                         val workAlreadyRunning = isLoading() || trmnlWorkScheduler.isImageRefreshWorkRunning()
-                        // Advance reference timestamp to `now` so that if the fetch fails (e.g. HTTP 500),
-                        // the ticker waits a full `intervalSeconds` before the next attempt rather than
-                        // retrying every 5 seconds. When a fetch succeeds, `metadataJob` updates this
-                        // reference to the exact server completion timestamp.
-                        lastTimestampRef.set(now)
                         if (!workAlreadyRunning) {
+                            // Advance reference timestamp to `now` only when actually triggering so that:
+                            // 1) If the fetch fails (e.g. HTTP 500), the ticker waits a full `intervalSeconds`
+                            //    instead of retrying every 5 seconds.
+                            // 2) A transient startup `isLoading = true` skip does not defer an overdue catch-up
+                            //    by a full interval.
+                            lastTimestampRef.set(now)
                             Timber.tag(TAG).i(
                                 "Sub-15m interval elapsed (${intervalSeconds}s). Triggering scheduled refresh.",
                             )
@@ -194,7 +225,8 @@ class Sub15MinRefreshTicker(
                             )
                         }
                         send("any moment now")
-                        val postTriggerDelayMs = minOf(POLL_DELAY_DEFAULT_MS, intervalSeconds * 1_000L)
+                        val postTriggerBaseDelayMs = if (workAlreadyRunning) POLL_DELAY_UNDER_MINUTE_MS else POLL_DELAY_DEFAULT_MS
+                        val postTriggerDelayMs = minOf(postTriggerBaseDelayMs, intervalSeconds * 1_000L)
                         delay(postTriggerDelayMs)
                     } else {
                         val remainingSeconds = remainingMillis / 1000L
@@ -243,24 +275,46 @@ class Sub15MinRefreshTicker(
                 return@channelFlow
             }
 
+            val initialNow = clock()
             val initialMetadata = imageMetadataStore.imageMetadataFlow.firstOrNull()
-            lastTimestampRef.updateAndGet { current ->
-                maxOf(current, initialMetadata?.timestamp ?: clock())
-            }
+            // Keep observeNextRefreshSchedule strictly read-only: read shared backoff timestamp
+            // without mutating `lastTimestampRef`, so viewing Settings never suppresses display catch-up.
+            val sharedInitialTimestamp = lastTimestampRef.get()
+            val localTimestampRef =
+                AtomicLong(
+                    mergeReferenceTimestamp(
+                        current = sharedInitialTimestamp,
+                        candidate = initialMetadata?.timestamp ?: initialNow,
+                        now = initialNow,
+                    ),
+                )
 
             coroutineScope {
                 val metadataJob =
                     launch {
                         imageMetadataStore.imageMetadataFlow.collect { metadata ->
                             if (metadata != null) {
-                                lastTimestampRef.updateAndGet { current -> maxOf(current, metadata.timestamp) }
+                                val now = clock()
+                                localTimestampRef.updateAndGet { current ->
+                                    mergeReferenceTimestamp(
+                                        current = current,
+                                        candidate = metadata.timestamp,
+                                        now = now,
+                                    )
+                                }
                             }
                         }
                     }
 
                 while (isActive) {
                     val now = clock()
-                    val lastTimestamp = lastTimestampRef.get()
+                    val sharedTimestamp =
+                        lastTimestampRef.get().takeIf { it - now <= CLOCK_JUMP_TOLERANCE_MS } ?: 0L
+                    val lastTimestamp =
+                        localTimestampRef.updateAndGet { current ->
+                            val validCurrent = if (current - now > CLOCK_JUMP_TOLERANCE_MS) now else current
+                            maxOf(validCurrent, sharedTimestamp)
+                        }
                     val nextRefreshTimeMillis = lastTimestamp + (intervalSeconds * 1_000L)
                     val remainingMillis = nextRefreshTimeMillis - now
                     val scheduledTimestampMillis = maxOf(now, nextRefreshTimeMillis)
@@ -290,6 +344,16 @@ class Sub15MinRefreshTicker(
                 metadataJob.cancel()
             }
         }
+
+    private fun mergeReferenceTimestamp(
+        current: Long,
+        candidate: Long,
+        now: Long,
+    ): Long {
+        val validCurrent = if (current - now > CLOCK_JUMP_TOLERANCE_MS) 0L else current
+        val validCandidate = if (candidate - now > CLOCK_JUMP_TOLERANCE_MS) now else candidate
+        return maxOf(validCurrent, validCandidate)
+    }
 
     internal fun formatCountdown(remainingMillis: Long): String =
         when {

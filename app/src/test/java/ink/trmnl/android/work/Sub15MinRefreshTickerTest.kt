@@ -533,4 +533,166 @@ class Sub15MinRefreshTickerTest {
             assertThat(emissions).hasSize(2)
             assertThat(emissions[1]?.timeUntilNextRefresh).isEqualTo("in 1 minute")
         }
+
+    @Test
+    fun `observeTicks catches up once transient startup isLoading clears instead of deferring full interval`() =
+        runTest {
+            var currentTime = 1_000_000L
+            // Stale image (350s old on 300s interval)
+            val staleMetadata =
+                ImageMetadata(
+                    url = "https://trmnl.com/image.png",
+                    refreshIntervalSecs = 300L,
+                    timestamp = currentTime - 350_000L,
+                )
+            every { imageMetadataStore.imageMetadataFlow } returns MutableStateFlow(staleMetadata)
+
+            // Simulate TrmnlMirrorDisplayPresenter startup where `isLoading` initializes to `true`
+            // briefly before `imageUpdateFlow` emits the cached image.
+            var isLoading = true
+            val emissions = mutableListOf<String>()
+            val job =
+                launch {
+                    ticker
+                        .observeTicks(
+                            intervalSeconds = 300L,
+                            isLoading = { isLoading },
+                            onRefreshTriggered = {},
+                            clock = { currentTime },
+                        ).take(2)
+                        .collect { emissions.add(it) }
+                }
+
+            // First tick at t=0: skipped because isLoading is true; must NOT advance reference timestamp
+            advanceTimeBy(100L)
+            assertThat(emissions).containsExactly("any moment now")
+            coVerify(exactly = 0) { trmnlWorkScheduler.triggerScheduledRefresh() }
+
+            // Cached image finishes initializing -> isLoading becomes false
+            isLoading = false
+            currentTime += 1_000L
+            advanceTimeBy(1_000L)
+            job.join()
+
+            // Next tick 1s later triggers overdue catch-up immediately (instead of waiting 300s)
+            assertThat(emissions).containsExactly("any moment now", "any moment now").inOrder()
+            coVerify(exactly = 1) { trmnlWorkScheduler.triggerScheduledRefresh() }
+        }
+
+    @Test
+    fun `observeNextRefreshSchedule does not mutate shared ticker state when metadata store is empty`() =
+        runTest {
+            val now = 1_000_000L
+            val metadataFlow = MutableStateFlow<ImageMetadata?>(null)
+            every { imageMetadataStore.imageMetadataFlow } returns metadataFlow
+
+            // Opening Settings while metadata store is empty must remain strictly read-only
+            val schedule = ticker.observeNextRefreshSchedule(intervalSeconds = 300L, clock = { now }).first()
+            assertThat(schedule).isNotNull()
+
+            // Later returning to display screen with stale cached metadata must still catch up immediately
+            metadataFlow.value =
+                ImageMetadata(
+                    url = "https://trmnl.com/image.png",
+                    refreshIntervalSecs = 300L,
+                    timestamp = now - 350_000L,
+                )
+
+            val firstEmission =
+                ticker
+                    .observeTicks(
+                        intervalSeconds = 300L,
+                        isLoading = { false },
+                        onRefreshTriggered = {},
+                        clock = { now },
+                    ).first()
+
+            assertThat(firstEmission).isEqualTo("any moment now")
+            coVerify(exactly = 1) { trmnlWorkScheduler.triggerScheduledRefresh() }
+        }
+
+    @Test
+    fun `observeTicks recovers from backwards wall-clock jump instead of freezing countdown`() =
+        runTest {
+            var currentTime = 5_000_000L
+            val metadataFlow =
+                MutableStateFlow<ImageMetadata?>(
+                    ImageMetadata(
+                        url = "https://trmnl.com/image.png",
+                        refreshIntervalSecs = 300L,
+                        timestamp = currentTime - 60_000L, // 4 minutes remaining
+                    ),
+                )
+            every { imageMetadataStore.imageMetadataFlow } returns metadataFlow
+
+            val emissions = mutableListOf<String>()
+            val job =
+                launch {
+                    ticker
+                        .observeTicks(
+                            intervalSeconds = 300L,
+                            isLoading = { false },
+                            onRefreshTriggered = {},
+                            clock = { currentTime },
+                        ).take(2)
+                        .collect { emissions.add(it) }
+                }
+
+            // First tick at t=5_000_000L -> 4 minutes remaining
+            advanceTimeBy(100L)
+            assertThat(emissions).containsExactly("in 4 minutes")
+
+            // Device wall clock jumps backwards by 1 hour (e.g. NTP sync after wake)
+            currentTime -= 3_600_000L
+            advanceTimeBy(5_000L)
+            job.join()
+
+            // Ticker resets reference timestamp to corrected `now` (5m remaining) instead of freezing for 1h+
+            assertThat(emissions).containsExactly("in 4 minutes", "in 5 minutes").inOrder()
+        }
+
+    @Test
+    fun `observeTicks accepts corrected metadata timestamp after backwards wall-clock jump`() =
+        runTest {
+            var currentTime = 5_000_000L
+            val metadataFlow =
+                MutableStateFlow<ImageMetadata?>(
+                    ImageMetadata(
+                        url = "https://trmnl.com/image.png",
+                        refreshIntervalSecs = 300L,
+                        timestamp = currentTime - 350_000L, // stale
+                    ),
+                )
+            every { imageMetadataStore.imageMetadataFlow } returns metadataFlow
+
+            // First collector triggers refresh and records lastTimestampRef = 5_000_000L
+            ticker
+                .observeTicks(
+                    intervalSeconds = 300L,
+                    isLoading = { false },
+                    onRefreshTriggered = {},
+                    clock = { currentTime },
+                ).first()
+            coVerify(exactly = 1) { trmnlWorkScheduler.triggerScheduledRefresh() }
+
+            // Wall clock jumps backwards by 1 hour, and a manual refresh stores corrected timestamp (2 minutes ago)
+            currentTime -= 3_600_000L
+            metadataFlow.value =
+                ImageMetadata(
+                    url = "https://trmnl.com/image-fresh.png",
+                    refreshIntervalSecs = 300L,
+                    timestamp = currentTime - 120_000L, // 3 minutes remaining
+                )
+
+            val emissionAfterRestart =
+                ticker
+                    .observeTicks(
+                        intervalSeconds = 300L,
+                        isLoading = { false },
+                        onRefreshTriggered = {},
+                        clock = { currentTime },
+                    ).first()
+
+            assertThat(emissionAfterRestart).isEqualTo("in 3 minutes")
+        }
 }
