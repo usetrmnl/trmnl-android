@@ -73,6 +73,15 @@ class Sub15MinRefreshTicker(
         intervalSeconds != null && intervalSeconds in 1 until WORK_MANAGER_MINIMUM_INTERVAL_SECONDS
 
     /**
+     * Returns `true` when the sub-15-minute active display ticker/schedule should be active:
+     * periodic refresh work is currently scheduled and [intervalSeconds] is strictly under 15 minutes.
+     */
+    fun shouldActivate(
+        intervalSeconds: Long?,
+        isPeriodicWorkScheduled: Boolean,
+    ): Boolean = isPeriodicWorkScheduled && isSub15MinInterval(intervalSeconds)
+
+    /**
      * Runs the sub-15-minute refresh ticker scoped to [Lifecycle.State.RESUMED].
      *
      * When the screen turns off or the app is backgrounded, the underlying coroutine is automatically

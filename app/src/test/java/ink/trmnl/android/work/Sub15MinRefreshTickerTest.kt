@@ -51,6 +51,21 @@ class Sub15MinRefreshTickerTest {
     }
 
     @Test
+    fun `shouldActivate requires both sub-15m interval and scheduled periodic work`() {
+        // Scheduled periodic work with sub-15m interval -> active
+        assertThat(ticker.shouldActivate(intervalSeconds = 300L, isPeriodicWorkScheduled = true)).isTrue()
+        assertThat(ticker.shouldActivate(intervalSeconds = 60L, isPeriodicWorkScheduled = true)).isTrue()
+
+        // Cancelled / unscheduled periodic work -> inactive even with sub-15m interval
+        assertThat(ticker.shouldActivate(intervalSeconds = 300L, isPeriodicWorkScheduled = false)).isFalse()
+        assertThat(ticker.shouldActivate(intervalSeconds = 60L, isPeriodicWorkScheduled = false)).isFalse()
+
+        // >= 15m interval or null -> inactive even when scheduled
+        assertThat(ticker.shouldActivate(intervalSeconds = 900L, isPeriodicWorkScheduled = true)).isFalse()
+        assertThat(ticker.shouldActivate(intervalSeconds = null, isPeriodicWorkScheduled = true)).isFalse()
+    }
+
+    @Test
     fun `observeTicks stays deactivated and emits nothing when interval is 15 minutes or above`() =
         runTest {
             var refreshTriggered = false
