@@ -122,7 +122,8 @@ internal fun OverlaySettingsView(
             }
 
             val configuredInterval = state.configuredRefreshIntervalSec
-            if (configuredInterval != null &&
+            if (state.isPeriodicRefreshScheduled &&
+                configuredInterval != null &&
                 configuredInterval > 0 &&
                 configuredInterval < TrmnlWorkScheduler.WORK_MANAGER_MINIMUM_INTERVAL_SECONDS
             ) {

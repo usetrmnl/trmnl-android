@@ -112,6 +112,7 @@ import ink.trmnl.android.util.ERROR_TYPE_DEVICE_SETUP_REQUIRED
 import ink.trmnl.android.util.NextImageRefreshDisplayInfo
 import ink.trmnl.android.util.formatRefreshInterval
 import ink.trmnl.android.util.isHttpError
+import ink.trmnl.android.util.isScheduledActive
 import ink.trmnl.android.util.isValidMacAddress
 import ink.trmnl.android.util.isValidUrl
 import ink.trmnl.android.util.nextRunTime
@@ -306,6 +307,8 @@ class AppSettingsPresenter(
             trmnlWorkScheduler.getScheduledWorkInfo().collectLatest { workInfo ->
                 if (workInfo == null) {
                     value = null
+                } else if (!workInfo.state.isScheduledActive()) {
+                    value = workInfo.nextRunTime()
                 } else {
                     while (true) {
                         val info = workInfo.nextRunTime()
@@ -325,13 +328,20 @@ class AppSettingsPresenter(
             }
         }
 
-        // Observe sub-15-minute active display refresh schedule (null when interval >= 15m)
+        val isPeriodicRefreshActive = nextRefreshInfo?.workerState.isScheduledActive()
+
+        // Observe sub-15-minute active display refresh schedule (null when interval >= 15m or work is not scheduled)
         val activeDisplayRefreshSchedule by produceState<ActiveDisplayRefreshSchedule?>(
             initialValue = null,
             key1 = savedRefreshRate,
+            key2 = isPeriodicRefreshActive,
         ) {
-            sub15MinRefreshTicker.observeNextRefreshSchedule(savedRefreshRate).collect { schedule ->
-                value = schedule
+            if (sub15MinRefreshTicker.shouldActivate(savedRefreshRate, isPeriodicRefreshActive)) {
+                sub15MinRefreshTicker.observeNextRefreshSchedule(savedRefreshRate).collect { schedule ->
+                    value = schedule
+                }
+            } else {
+                value = null
             }
         }
 
@@ -1508,6 +1518,7 @@ private fun WorkScheduleStatusCard(
             }
 
             if (nextRefreshJobInfo != null) {
+                val isWorkActive = nextRefreshJobInfo.workerState.isScheduledActive()
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
@@ -1517,82 +1528,88 @@ private fun WorkScheduleStatusCard(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        val activeSchedule = state.activeDisplayRefreshSchedule
-                        val displayTimeUntil = activeSchedule?.timeUntilNextRefresh ?: nextRefreshJobInfo.timeUntilNextRefresh
-                        val displayScheduledFor = activeSchedule?.nextRefreshOnDateTime ?: nextRefreshJobInfo.nextRefreshOnDateTime
+                        if (isWorkActive) {
+                            val activeSchedule = state.activeDisplayRefreshSchedule
+                            val displayTimeUntil = activeSchedule?.timeUntilNextRefresh ?: nextRefreshJobInfo.timeUntilNextRefresh
+                            val displayScheduledFor = activeSchedule?.nextRefreshOnDateTime ?: nextRefreshJobInfo.nextRefreshOnDateTime
 
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Column {
-                                Text(
-                                    text = "Next Refresh",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    text = displayTimeUntil,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = "Scheduled for: $displayScheduledFor",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 26.dp),
-                        )
-
-                        val configuredInterval = state.configuredRefreshIntervalSec
-                        if (configuredInterval != null &&
-                            configuredInterval > 0 &&
-                            configuredInterval < TrmnlWorkScheduler.WORK_MANAGER_MINIMUM_INTERVAL_SECONDS
-                        ) {
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                            )
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.Top,
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Info,
-                                    contentDescription = "Refresh rate notice",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp).padding(top = 2.dp),
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
                                 )
-                                Text(
-                                    text =
-                                        "Refreshes every ${TrmnlWorkScheduler.WORK_MANAGER_MINIMUM_INTERVAL_MINUTES} min in background. " +
-                                            "To optimize battery life, Android WorkManager requires at least " +
-                                            "${TrmnlWorkScheduler.WORK_MANAGER_MINIMUM_INTERVAL_MINUTES} " +
-                                            "minutes between background refreshes. " +
-                                            "While active on screen, your TRMNL refreshes every ${formatRefreshInterval(
-                                                configuredInterval,
-                                            )}.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                Column {
+                                    Text(
+                                        text = "Next Refresh",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = displayTimeUntil,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                }
                             }
+
+                            Text(
+                                text = "Scheduled for: $displayScheduledFor",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 26.dp),
+                            )
+
+                            val configuredInterval = state.configuredRefreshIntervalSec
+                            if (configuredInterval != null &&
+                                configuredInterval > 0 &&
+                                configuredInterval < TrmnlWorkScheduler.WORK_MANAGER_MINIMUM_INTERVAL_SECONDS
+                            ) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.Top,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Info,
+                                        contentDescription = "Refresh rate notice",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp).padding(top = 2.dp),
+                                    )
+                                    Text(
+                                        text =
+                                            "Refreshes every ${TrmnlWorkScheduler.WORK_MANAGER_MINIMUM_INTERVAL_MINUTES} " +
+                                                "min in background. " +
+                                                "To optimize battery life, Android WorkManager requires at least " +
+                                                "${TrmnlWorkScheduler.WORK_MANAGER_MINIMUM_INTERVAL_MINUTES} " +
+                                                "minutes between background refreshes. " +
+                                                "While active on screen, your TRMNL refreshes every ${formatRefreshInterval(
+                                                    configuredInterval,
+                                                )}.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        } else {
+                            Text(
+                                text = "Periodic refresh is not active. Validate and save settings to reschedule.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
 
                 // Add action buttons
-                if (nextRefreshJobInfo.workerState == WorkInfo.State.ENQUEUED ||
-                    nextRefreshJobInfo.workerState == WorkInfo.State.RUNNING ||
-                    nextRefreshJobInfo.workerState == WorkInfo.State.BLOCKED
-                ) {
+                if (isWorkActive) {
                     OutlinedButton(
                         onClick = {
                             state.eventSink(AppSettingsScreen.Event.ViewLogsRequested)
