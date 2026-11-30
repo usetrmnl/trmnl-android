@@ -16,6 +16,7 @@ import ink.trmnl.android.model.TrmnlDeviceType
 import ink.trmnl.android.util.HTTP_200
 import ink.trmnl.android.util.HTTP_429
 import ink.trmnl.android.util.HTTP_500
+import ink.trmnl.android.util.HTTP_OK
 import ink.trmnl.android.work.RefreshWorkResult.FAILURE
 import ink.trmnl.android.work.RefreshWorkResult.SUCCESS
 import ink.trmnl.android.work.TrmnlImageRefreshWorker.Companion.KEY_ERROR_MESSAGE
@@ -916,5 +917,131 @@ class TrmnlImageRefreshWorkerTest {
             assertThat(result).isInstanceOf(ListenableWorker.Result.Failure::class.java)
             val outputData = (result as ListenableWorker.Result.Failure).outputData
             assertThat(outputData.getString(KEY_REFRESH_WORK_TYPE)).isEqualTo(RefreshWorkType.ONE_TIME.name)
+        }
+
+    @Test
+    fun `doWork reads updated deviceConfig inside mutex when concurrent worker switches to sub-15m interval`() =
+        runTest {
+            every { workerParameters.inputData } returns
+                workDataOf(
+                    PARAM_REFRESH_WORK_TYPE to RefreshWorkType.PERIODIC.name,
+                    PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE to true,
+                )
+
+            // Start at 15m (900s); first worker fetches and server updates refresh rate to 5m (300s)
+            val configFlow = MutableStateFlow(byosDeviceConfig.copy(refreshRateSecs = 900L))
+            every { trmnlDeviceConfigDataStore.deviceConfigFlow } returns configFlow
+            coEvery { trmnlDeviceConfigDataStore.shouldUpdateRefreshRate(300L) } returns true
+            coEvery { trmnlDeviceConfigDataStore.saveRefreshRateSeconds(300L) } coAnswers {
+                configFlow.value = configFlow.value.copy(refreshRateSecs = 300L)
+            }
+
+            val metadataFlow = MutableStateFlow<ImageMetadata?>(null)
+            every { imageMetadataStore.imageMetadataFlow } returns metadataFlow
+
+            val successfulResponse =
+                TrmnlDisplayInfo(
+                    status = HTTP_200,
+                    trmnlDeviceType = TrmnlDeviceType.BYOS,
+                    imageUrl = "https://trmnl.com/images/next-image.png",
+                    imageFileName = "next-image.png",
+                    refreshIntervalSeconds = 300L,
+                )
+
+            coEvery { displayRepository.getNextDisplayData(any()) } coAnswers {
+                delay(100L)
+                metadataFlow.value =
+                    ImageMetadata(
+                        url = successfulResponse.imageUrl,
+                        refreshIntervalSecs = 300L,
+                        httpStatusCode = HTTP_200,
+                        timestamp = System.currentTimeMillis(),
+                    )
+                successfulResponse
+            }
+
+            val secondWorker =
+                TrmnlImageRefreshWorker(
+                    appContext = context,
+                    params = workerParameters,
+                    displayRepository = displayRepository,
+                    trmnlDeviceConfigDataStore = trmnlDeviceConfigDataStore,
+                    refreshLogManager = refreshLogManager,
+                    trmnlWorkScheduler = trmnlWorkScheduler,
+                    trmnlImageUpdateManager = trmnlImageUpdateManager,
+                    imageMetadataStore = imageMetadataStore,
+                )
+
+            val deferred1 = async { worker.doWork() }
+            val deferred2 = async { secondWorker.doWork() }
+
+            val result1 = deferred1.await()
+            val result2 = deferred2.await()
+
+            assertThat(result1).isInstanceOf(ListenableWorker.Result.Success::class.java)
+            assertThat(result2).isInstanceOf(ListenableWorker.Result.Success::class.java)
+            // Second worker acquires mutex after first worker saves 300s config + fresh metadata, so it skips duplicate fetch
+            coVerify(exactly = 1) { displayRepository.getNextDisplayData(any()) }
+        }
+
+    @Test
+    fun `doWork skips duplicate sub-15m periodic refresh when cached metadata has BYOS HTTP_OK status`() =
+        runTest {
+            every { workerParameters.inputData } returns
+                workDataOf(
+                    PARAM_REFRESH_WORK_TYPE to RefreshWorkType.PERIODIC.name,
+                    PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE to true,
+                )
+            every { trmnlDeviceConfigDataStore.deviceConfigFlow } returns MutableStateFlow(byosDeviceConfig)
+
+            val recentByosMetadata =
+                ImageMetadata(
+                    url = validImageUrl,
+                    refreshIntervalSecs = validRefreshRate,
+                    errorMessage = null,
+                    httpStatusCode = HTTP_OK,
+                    timestamp = System.currentTimeMillis() - 5_000L,
+                )
+            every { imageMetadataStore.imageMetadataFlow } returns flow { emit(recentByosMetadata) }
+
+            val result = worker.doWork()
+
+            assertThat(result).isInstanceOf(ListenableWorker.Result.Success::class.java)
+            coVerify(exactly = 0) { displayRepository.getNextDisplayData(any()) }
+        }
+
+    @Test
+    fun `doWork does not skip sub-15m periodic refresh when cached metadata has HTTP 429 status`() =
+        runTest {
+            every { workerParameters.inputData } returns
+                workDataOf(
+                    PARAM_REFRESH_WORK_TYPE to RefreshWorkType.PERIODIC.name,
+                    PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE to false,
+                )
+
+            val rateLimitedMetadata =
+                ImageMetadata(
+                    url = validImageUrl,
+                    refreshIntervalSecs = validRefreshRate,
+                    errorMessage = null,
+                    httpStatusCode = HTTP_429,
+                    timestamp = System.currentTimeMillis() - 5_000L,
+                )
+            every { imageMetadataStore.imageMetadataFlow } returns flow { emit(rateLimitedMetadata) }
+
+            val successfulResponse =
+                TrmnlDisplayInfo(
+                    status = HTTP_200,
+                    trmnlDeviceType = TrmnlDeviceType.TRMNL,
+                    imageUrl = validImageUrl,
+                    imageFileName = "test-image.png",
+                    refreshIntervalSeconds = validRefreshRate,
+                )
+            coEvery { displayRepository.getCurrentDisplayData(any()) } returns successfulResponse
+
+            val result = worker.doWork()
+
+            assertThat(result).isInstanceOf(ListenableWorker.Result.Success::class.java)
+            coVerify(exactly = 1) { displayRepository.getCurrentDisplayData(any()) }
         }
 }
