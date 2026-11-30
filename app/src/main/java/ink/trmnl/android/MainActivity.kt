@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.runtime.remember
+import androidx.lifecycle.lifecycleScope
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkQuery
@@ -27,10 +28,13 @@ import ink.trmnl.android.di.AppScope
 import ink.trmnl.android.di.ApplicationContext
 import ink.trmnl.android.ui.display.TrmnlMirrorDisplayScreen
 import ink.trmnl.android.ui.theme.TrmnlDisplayAppTheme
+import ink.trmnl.android.work.RefreshWorkType
 import ink.trmnl.android.work.TrmnlImageRefreshWorker
 import ink.trmnl.android.work.TrmnlImageUpdateManager
 import ink.trmnl.android.work.TrmnlWorkScheduler.Companion.IMAGE_REFRESH_ONETIME_WORK_NAME
 import ink.trmnl.android.work.TrmnlWorkScheduler.Companion.IMAGE_REFRESH_PERIODIC_WORK_NAME
+import ink.trmnl.android.work.TrmnlWorkScheduler.Companion.IMAGE_REFRESH_PERIODIC_WORK_TAG
+import kotlinx.coroutines.launch
 import timber.log.Timber
 
 /**
@@ -121,8 +125,17 @@ class MainActivity(
 
                         WorkInfo.State.FAILED -> {
                             val error = workInfo.outputData.getString(TrmnlImageRefreshWorker.KEY_ERROR_MESSAGE)
-                            Timber.e("${workInfo.tags} work failed: $error")
-                            trmnlImageUpdateManager.updateImage(imageUrl = "", errorMessage = error)
+                            val workType = workInfo.outputData.getString(TrmnlImageRefreshWorker.KEY_REFRESH_WORK_TYPE)
+                            val isPeriodicRefresh =
+                                workType == RefreshWorkType.PERIODIC.name ||
+                                    workInfo.tags.contains(IMAGE_REFRESH_PERIODIC_WORK_TAG)
+                            Timber.e("${workInfo.tags} work failed (type=$workType): $error")
+                            lifecycleScope.launch {
+                                trmnlImageUpdateManager.reportRefreshFailure(
+                                    errorMessage = error,
+                                    preserveCachedImage = isPeriodicRefresh,
+                                )
+                            }
                         }
 
                         else -> {

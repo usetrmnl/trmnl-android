@@ -61,6 +61,7 @@ class TrmnlImageRefreshWorker(
         const val KEY_REFRESH_RESULT = "refresh_result"
         const val KEY_NEW_IMAGE_URL = "new_image_url"
         const val KEY_ERROR_MESSAGE = "error_message"
+        const val KEY_REFRESH_WORK_TYPE = "refresh_work_type"
         const val PARAM_REFRESH_WORK_TYPE = "refresh_work_type"
         const val PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE = "load_next_playlist_image"
     }
@@ -84,6 +85,7 @@ class TrmnlImageRefreshWorker(
                 workDataOf(
                     KEY_REFRESH_RESULT to FAILURE.name,
                     KEY_ERROR_MESSAGE to "No device config with API token found",
+                    KEY_REFRESH_WORK_TYPE to workTypeValue,
                 ),
             )
         }
@@ -181,6 +183,7 @@ class TrmnlImageRefreshWorker(
                     workDataOf(
                         KEY_REFRESH_RESULT to FAILURE.name,
                         KEY_ERROR_MESSAGE to (trmnlDisplayInfo.error ?: "Unknown server error"),
+                        KEY_REFRESH_WORK_TYPE to workTypeValue,
                     ),
                 )
             }
@@ -196,6 +199,7 @@ class TrmnlImageRefreshWorker(
                     workDataOf(
                         KEY_REFRESH_RESULT to FAILURE.name,
                         KEY_ERROR_MESSAGE to "No image URL provided in response. ${trmnlDisplayInfo.error}",
+                        KEY_REFRESH_WORK_TYPE to workTypeValue,
                     ),
                 )
             }

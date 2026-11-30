@@ -21,6 +21,7 @@ import ink.trmnl.android.work.RefreshWorkResult.SUCCESS
 import ink.trmnl.android.work.TrmnlImageRefreshWorker.Companion.KEY_ERROR_MESSAGE
 import ink.trmnl.android.work.TrmnlImageRefreshWorker.Companion.KEY_NEW_IMAGE_URL
 import ink.trmnl.android.work.TrmnlImageRefreshWorker.Companion.KEY_REFRESH_RESULT
+import ink.trmnl.android.work.TrmnlImageRefreshWorker.Companion.KEY_REFRESH_WORK_TYPE
 import ink.trmnl.android.work.TrmnlImageRefreshWorker.Companion.PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE
 import ink.trmnl.android.work.TrmnlImageRefreshWorker.Companion.PARAM_REFRESH_WORK_TYPE
 import ink.trmnl.android.work.TrmnlWorkScheduler.Companion.IMAGE_REFRESH_PERIODIC_WORK_TAG
@@ -845,5 +846,75 @@ class TrmnlImageRefreshWorkerTest {
             assertThat(result2).isInstanceOf(ListenableWorker.Result.Success::class.java)
             // Only the first worker should call getNextDisplayData; the second sees the updated cache and skips!
             coVerify(exactly = 1) { displayRepository.getNextDisplayData(any()) }
+        }
+
+    @Test
+    fun `doWork includes PERIODIC work type in failure output data on HTTP error`() =
+        runTest {
+            every { workerParameters.inputData } returns
+                workDataOf(
+                    PARAM_REFRESH_WORK_TYPE to RefreshWorkType.PERIODIC.name,
+                    PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE to false,
+                )
+            every { imageMetadataStore.imageMetadataFlow } returns flow { emit(null) }
+
+            val errorResponse =
+                TrmnlDisplayInfo(
+                    status = HTTP_500,
+                    trmnlDeviceType = TrmnlDeviceType.TRMNL,
+                    imageUrl = "",
+                    imageFileName = "",
+                    error = "Server error",
+                    refreshIntervalSeconds = null,
+                )
+            coEvery { displayRepository.getCurrentDisplayData(any()) } returns errorResponse
+
+            val result = worker.doWork()
+
+            assertThat(result).isInstanceOf(ListenableWorker.Result.Failure::class.java)
+            val outputData = (result as ListenableWorker.Result.Failure).outputData
+            assertThat(outputData.getString(KEY_REFRESH_RESULT)).isEqualTo(FAILURE.name)
+            assertThat(outputData.getString(KEY_REFRESH_WORK_TYPE)).isEqualTo(RefreshWorkType.PERIODIC.name)
+            assertThat(outputData.getString(KEY_ERROR_MESSAGE)).isEqualTo("Server error")
+        }
+
+    @Test
+    fun `doWork includes work type in failure output data when image URL is empty`() =
+        runTest {
+            every { workerParameters.inputData } returns
+                workDataOf(
+                    PARAM_REFRESH_WORK_TYPE to RefreshWorkType.PERIODIC.name,
+                    PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE to false,
+                )
+            every { imageMetadataStore.imageMetadataFlow } returns flow { emit(null) }
+
+            val emptyUrlResponse =
+                TrmnlDisplayInfo(
+                    status = HTTP_200,
+                    trmnlDeviceType = TrmnlDeviceType.TRMNL,
+                    imageUrl = "",
+                    imageFileName = "",
+                    error = "Missing URL",
+                    refreshIntervalSeconds = validRefreshRate,
+                )
+            coEvery { displayRepository.getCurrentDisplayData(any()) } returns emptyUrlResponse
+
+            val result = worker.doWork()
+
+            assertThat(result).isInstanceOf(ListenableWorker.Result.Failure::class.java)
+            val outputData = (result as ListenableWorker.Result.Failure).outputData
+            assertThat(outputData.getString(KEY_REFRESH_WORK_TYPE)).isEqualTo(RefreshWorkType.PERIODIC.name)
+        }
+
+    @Test
+    fun `doWork includes ONE_TIME work type in failure output data when device config is missing`() =
+        runTest {
+            every { trmnlDeviceConfigDataStore.deviceConfigFlow } returns flow { emit(null) }
+
+            val result = worker.doWork()
+
+            assertThat(result).isInstanceOf(ListenableWorker.Result.Failure::class.java)
+            val outputData = (result as ListenableWorker.Result.Failure).outputData
+            assertThat(outputData.getString(KEY_REFRESH_WORK_TYPE)).isEqualTo(RefreshWorkType.ONE_TIME.name)
         }
 }
