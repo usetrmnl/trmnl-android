@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
+import androidx.work.WorkInfo
 import coil3.compose.AsyncImage
 import coil3.network.HttpException
 import com.slack.circuit.codegen.annotations.CircuitInject
@@ -65,7 +66,9 @@ import ink.trmnl.android.ui.settings.AppSettingsScreen
 import ink.trmnl.android.util.CoilRequestUtils
 import ink.trmnl.android.util.HTTP_429
 import ink.trmnl.android.util.ImageSaver
+import ink.trmnl.android.util.isScheduledActive
 import ink.trmnl.android.util.nextRunTime
+import ink.trmnl.android.util.toDisplayString
 import ink.trmnl.android.work.Sub15MinRefreshTicker
 import ink.trmnl.android.work.TrmnlImageUpdateManager
 import ink.trmnl.android.work.TrmnlWorkScheduler
@@ -91,6 +94,7 @@ data object TrmnlMirrorDisplayScreen : Screen {
         val rateLimitMessage: String? = null,
         val retryInfo: RetryInfo? = null,
         val configuredRefreshIntervalSec: Long? = null,
+        val isPeriodicRefreshScheduled: Boolean = true,
         val eventSink: (Event) -> Unit,
     ) : CircuitUiState
 
@@ -232,10 +236,16 @@ class TrmnlMirrorDisplayPresenter(
             }
         }
 
+        val isPeriodicRefreshScheduled by produceState(initialValue = false) {
+            trmnlWorkScheduler.isImageRefreshWorkScheduled().collect { scheduled ->
+                value = scheduled
+            }
+        }
+
         val activity = LocalActivity.current as? ComponentActivity
-        LaunchedEffect(configuredRefreshInterval) {
+        LaunchedEffect(configuredRefreshInterval, isPeriodicRefreshScheduled) {
             val interval = configuredRefreshInterval
-            if (interval != null && sub15MinRefreshTicker.isSub15MinInterval(interval)) {
+            if (interval != null && sub15MinRefreshTicker.shouldActivate(interval, isPeriodicRefreshScheduled)) {
                 sub15MinRefreshTicker.runWhenResumed(
                     lifecycle = activity?.lifecycle,
                     intervalSeconds = interval,
@@ -252,13 +262,29 @@ class TrmnlMirrorDisplayPresenter(
             }
         }
 
-        LaunchedEffect(overlayControlsVisible, configuredRefreshInterval) {
+        LaunchedEffect(overlayControlsVisible, configuredRefreshInterval, isPeriodicRefreshScheduled) {
             val interval = configuredRefreshInterval
-            if (interval == null || !sub15MinRefreshTicker.isSub15MinInterval(interval)) {
+            if (!sub15MinRefreshTicker.shouldActivate(interval, isPeriodicRefreshScheduled)) {
                 trmnlWorkScheduler.getScheduledWorkInfo().collect { workInfo ->
-                    workInfo?.nextRunTime()?.let {
-                        nextRefreshTime = it.timeUntilNextRefresh
-                    } ?: "No scheduled work found. Please set API token."
+                    nextRefreshTime =
+                        when {
+                            workInfo == null -> {
+                                "No scheduled work found. Please set API token."
+                            }
+
+                            workInfo.state.isScheduledActive() -> {
+                                workInfo.nextRunTime()?.timeUntilNextRefresh
+                                    ?: "No scheduled work found. Please set API token."
+                            }
+
+                            workInfo.state == WorkInfo.State.CANCELLED -> {
+                                "Cancelled"
+                            }
+
+                            else -> {
+                                workInfo.state.toDisplayString()
+                            }
+                        }
                 }
             }
         }
@@ -298,6 +324,7 @@ class TrmnlMirrorDisplayPresenter(
             rateLimitMessage = rateLimitMessage,
             retryInfo = retryInfo,
             configuredRefreshIntervalSec = configuredRefreshInterval,
+            isPeriodicRefreshScheduled = isPeriodicRefreshScheduled,
             eventSink = { event ->
                 when (event) {
                     TrmnlMirrorDisplayScreen.Event.RefreshCurrentPlaylistItemRequested -> {

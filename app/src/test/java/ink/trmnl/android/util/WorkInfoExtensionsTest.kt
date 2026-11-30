@@ -61,6 +61,19 @@ class WorkInfoExtensionsTest {
         assertThat(nullState.toDisplayString()).isEqualTo("Unknown")
     }
 
+    @Test
+    fun `isScheduledActive returns true only for active periodic states`() {
+        assertThat(WorkInfo.State.ENQUEUED.isScheduledActive()).isTrue()
+        assertThat(WorkInfo.State.RUNNING.isScheduledActive()).isTrue()
+        assertThat(WorkInfo.State.BLOCKED.isScheduledActive()).isTrue()
+
+        assertThat(WorkInfo.State.CANCELLED.isScheduledActive()).isFalse()
+        assertThat(WorkInfo.State.FAILED.isScheduledActive()).isFalse()
+        assertThat(WorkInfo.State.SUCCEEDED.isScheduledActive()).isFalse()
+        val nullState: WorkInfo.State? = null
+        assertThat(nullState.isScheduledActive()).isFalse()
+    }
+
     private fun mockWorkInfo(nextScheduleMillis: Long): WorkInfo {
         val work = mockk<WorkInfo>()
         every { work.state } returns WorkInfo.State.ENQUEUED

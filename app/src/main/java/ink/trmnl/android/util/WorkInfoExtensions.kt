@@ -21,6 +21,15 @@ data class NextImageRefreshDisplayInfo(
     val nextRefreshTimeMillis: Long,
 )
 
+/**
+ * Returns `true` when periodic work is in an active/scheduled state
+ * ([WorkInfo.State.ENQUEUED], [WorkInfo.State.RUNNING], or [WorkInfo.State.BLOCKED]).
+ */
+fun WorkInfo.State?.isScheduledActive(): Boolean =
+    this == WorkInfo.State.ENQUEUED ||
+        this == WorkInfo.State.RUNNING ||
+        this == WorkInfo.State.BLOCKED
+
 fun WorkInfo.State?.toDisplayString(): String =
     when (this) {
         WorkInfo.State.ENQUEUED -> "Scheduled"
