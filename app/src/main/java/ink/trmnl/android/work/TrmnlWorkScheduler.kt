@@ -71,11 +71,19 @@ class TrmnlWorkScheduler(
      * - Adds 60 seconds buffer time to the interval before scheduling
      * - Converts the interval to minutes with a minimum of 15 minutes (WorkManager requirement)
      * - Requires a valid token to be set, otherwise scheduling is skipped
-     * - Updates existing scheduled work if already present
+     * - Updates existing scheduled work in place via [ExistingPeriodicWorkPolicy.UPDATE]
      * - For BYOS devices: Advances through the playlist automatically (playlist cycling)
      * - For TRMNL devices: Mirrors the current display from the official TRMNL device
      * - Requires network connectivity
      * - Uses exponential backoff for retries
+     *
+     * ### Transitioning from `< 15m` to `>= 15m`
+     * Because [ExistingPeriodicWorkPolicy.UPDATE] preserves the existing periodic job's
+     * `lastEnqueueTime` instead of resetting the schedule anchor to `now`, updating the interval
+     * from a sub-15-minute foreground refresh (executed via a one-time worker) to a `>= 15m`
+     * interval causes the first WorkManager run to fire at `lastEnqueueTime + newInterval`
+     * (which may be sooner than the full `newInterval`). All subsequent periodic runs then follow
+     * the full `newInterval` cadence.
      *
      * @param intervalSeconds The desired refresh interval in seconds (will be adjusted)
      */
