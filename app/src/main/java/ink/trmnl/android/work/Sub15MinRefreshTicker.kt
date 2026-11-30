@@ -38,6 +38,11 @@ data class ActiveDisplayRefreshSchedule(
  *
  * - **When `intervalSeconds >= 15 minutes` (`>= 900s`)**: This component stays **deactivated**
  *   (no-op), and standard `WorkManager` periodic scheduling handles all refreshes.
+ *   Note: When transitioning from `< 15m` to `>= 15m` after a foreground refresh,
+ *   [TrmnlWorkScheduler.scheduleImageRefreshWork] updates the existing periodic job via
+ *   [androidx.work.ExistingPeriodicWorkPolicy.UPDATE], which preserves the periodic job's prior
+ *   `lastEnqueueTime`. As a result, the first WorkManager countdown after handoff may be shorter
+ *   than the full new interval before settling onto the full cadence on subsequent runs.
  * - **When `intervalSeconds < 15 minutes` (`1..899s`) and the display screen is active (`RESUMED`)**:
  *   This component runs a lifecycle-scoped ticker that counts down to the next refresh and triggers
  *   [TrmnlWorkScheduler.triggerScheduledRefresh], coordinating with background `WorkManager` via
