@@ -53,16 +53,28 @@ class TrmnlImageRefreshWorker(
         private const val TAG = "TrmnlWorker"
 
         /**
-         * Shared mutex to serialize freshness checks, network fetches, and cache updates
-         * across concurrent periodic and one-time worker instances.
+         * Shared mutex to serialize device config lookups, sub-15m freshness checks, network
+         * fetches, and result/cache updates (including HTTP 429 handling) across concurrent
+         * periodic and one-time worker instances.
          */
         private val refreshMutex = Mutex()
 
+        /** Output data key for [RefreshWorkResult] status (`SUCCESS` / `FAILURE`). */
         const val KEY_REFRESH_RESULT = "refresh_result"
+
+        /** Output data key for the fetched image URL on success. */
         const val KEY_NEW_IMAGE_URL = "new_image_url"
+
+        /** Output data key for the human-readable error message on failure. */
         const val KEY_ERROR_MESSAGE = "error_message"
+
+        /** Output data key for [RefreshWorkType] on failure, used to preserve cached images on periodic errors. */
         const val KEY_REFRESH_WORK_TYPE = "refresh_work_type"
+
+        /** Input data key specifying [RefreshWorkType] (`ONE_TIME` or `PERIODIC`). */
         const val PARAM_REFRESH_WORK_TYPE = "refresh_work_type"
+
+        /** Input data key indicating whether to advance the playlist (`/api/display`) or mirror (`/api/current_screen`). */
         const val PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE = "load_next_playlist_image"
     }
 

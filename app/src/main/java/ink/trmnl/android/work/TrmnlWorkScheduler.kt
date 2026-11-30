@@ -73,6 +73,7 @@ class TrmnlWorkScheduler(
      * - Requires a valid token to be set, otherwise scheduling is skipped
      * - Updates existing scheduled work in place via [ExistingPeriodicWorkPolicy.UPDATE]
      * - For BYOS devices: Advances through the playlist automatically (playlist cycling)
+     * - For BYOD devices: Advances when configured as master device, or mirrors when slave
      * - For TRMNL devices: Mirrors the current display from the official TRMNL device
      * - Requires network connectivity
      * - Uses exponential backoff for retries
@@ -174,7 +175,9 @@ class TrmnlWorkScheduler(
      * This method:
      * - Executes immediately (subject to network constraints)
      * - Requires a valid token to be set, otherwise work is skipped
-     * - Replaces any existing one-time work request
+     * - Uses [ExistingWorkPolicy.REPLACE] for manual refreshes ([RefreshWorkType.ONE_TIME]) and
+     *   [ExistingWorkPolicy.KEEP] for scheduled refreshes ([RefreshWorkType.PERIODIC]) to avoid
+     *   cancelling in-flight fetches or rate-limit backoff retries
      * - Requires network connectivity
      * - Uses exponential backoff for retries
      *
@@ -280,6 +283,10 @@ class TrmnlWorkScheduler(
 
     /**
      * Cancel the scheduled periodic image refresh work.
+     *
+     * Cancelling periodic work also deactivates [Sub15MinRefreshTicker] on the mirror display
+     * screen and clears the active display schedule shown in Settings (via
+     * [isImageRefreshWorkScheduled]).
      *
      * Note: This only cancels periodic work, not one-time work requests.
      */

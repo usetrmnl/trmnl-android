@@ -65,6 +65,15 @@ fun WorkInfo.State?.toIcon(): ImageVector =
         null -> Icons.Default.Refresh
     }
 
+/**
+ * Maps a [WorkInfo] into display-ready countdown and next-schedule details.
+ *
+ * Positive durations under 1 second (`< 1000ms`) and elapsed times format as `"any moment now"`,
+ * while longer durations format with singular/plural seconds, minutes, or hours.
+ *
+ * @param nowEpochMilli Reference epoch timestamp in milliseconds used to compute remaining time
+ *                      (defaults to current wall-clock time; injectable for deterministic testing).
+ */
 fun WorkInfo?.nextRunTime(nowEpochMilli: Long = Instant.now().toEpochMilli()): NextImageRefreshDisplayInfo? {
     if (this == null) {
         return null
