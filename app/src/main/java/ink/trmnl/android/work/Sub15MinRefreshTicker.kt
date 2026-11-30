@@ -33,20 +33,22 @@ data class ActiveDisplayRefreshSchedule(
 /**
  * Isolated hybrid refresh component for sub-15-minute refresh intervals (`1..899` seconds).
  *
- * Android's [ androidx.work.WorkManager ] enforces a strict 15-minute minimum interval for
+ * Android's [androidx.work.WorkManager] enforces a strict 15-minute minimum interval for
  * background periodic work (`PeriodicWorkRequest.MIN_PERIODIC_INTERVAL_MILLIS`).
  *
- * - **When `intervalSeconds >= 15 minutes` (`>= 900s`)**: This component stays **deactivated**
- *   (no-op), and standard `WorkManager` periodic scheduling handles all refreshes.
+ * - **When `intervalSeconds >= 15 minutes` (`>= 900s`) or periodic work is not scheduled**:
+ *   This component stays **deactivated** (no-op; see [shouldActivate]), and standard `WorkManager`
+ *   periodic scheduling handles all refreshes.
  *   Note: When transitioning from `< 15m` to `>= 15m` after a foreground refresh,
  *   [TrmnlWorkScheduler.scheduleImageRefreshWork] updates the existing periodic job via
  *   [androidx.work.ExistingPeriodicWorkPolicy.UPDATE], which preserves the periodic job's prior
  *   `lastEnqueueTime`. As a result, the first WorkManager countdown after handoff may be shorter
  *   than the full new interval before settling onto the full cadence on subsequent runs.
- * - **When `intervalSeconds < 15 minutes` (`1..899s`) and the display screen is active (`RESUMED`)**:
- *   This component runs a lifecycle-scoped ticker that counts down to the next refresh and triggers
- *   [TrmnlWorkScheduler.triggerScheduledRefresh], coordinating with background `WorkManager` via
- *   [ImageMetadataStore] timestamps and running-work checks to prevent duplicate refreshes.
+ * - **When `intervalSeconds < 15 minutes` (`1..899s`), periodic work is scheduled, and the display
+ *   screen is active (`RESUMED`)**: This component runs a lifecycle-scoped ticker that counts down
+ *   to the next refresh and triggers [TrmnlWorkScheduler.triggerScheduledRefresh], coordinating
+ *   with background `WorkManager` via [ImageMetadataStore] timestamps and running-work checks to
+ *   prevent duplicate refreshes.
  *
  * See https://github.com/usetrmnl/trmnl-android/issues/320
  */
@@ -142,11 +144,14 @@ class Sub15MinRefreshTicker(
      * and triggers a scheduled refresh when [intervalSeconds] elapses.
      *
      * Coordinates with background `WorkManager` by:
-     * 1. Observing [ImageMetadataStore.imageMetadataFlow] so any background periodic refresh immediately
-     *    resets the countdown timer.
+     * 1. Observing [ImageMetadataStore.imageMetadataFlow] so any background or manual refresh
+     *    immediately resets the countdown timer.
      * 2. Checking [isLoading] and [TrmnlWorkScheduler.isImageRefreshWorkRunning] before triggering.
-     * 3. Advancing the reference timestamp on each trigger attempt so failed fetches (e.g. HTTP 500)
-     *    wait for the next [intervalSeconds] cycle instead of retrying every 5 seconds.
+     * 3. Advancing [lastTimestampRef] only when a refresh is actually triggered (not when skipped
+     *    due to in-flight work or transient startup loading), so failed fetches wait a full
+     *    [intervalSeconds] while transient startup skips recover on the next 1-second check.
+     * 4. Resetting future-dated timestamps beyond [CLOCK_JUMP_TOLERANCE_MS] to recover cleanly
+     *    from backwards wall-clock / NTP adjustments.
      */
     internal fun observeTicks(
         intervalSeconds: Long,
@@ -265,8 +270,9 @@ class Sub15MinRefreshTicker(
      * Observes the next scheduled refresh time for the active display screen when [intervalSeconds]
      * is under 15 minutes (`1..899s`).
      *
-     * Unlike [observeTicks], this read-only flow only computes and emits the schedule for UI display
-     * (e.g. in Settings) without triggering refreshes itself.
+     * Unlike [observeTicks], this strictly read-only flow uses a local reference timestamp (reading
+     * shared failure-backoff timestamps from [lastTimestampRef] without mutating it) and emits the
+     * schedule for UI display (e.g. in Settings) without triggering refreshes itself.
      *
      * When [intervalSeconds] is `>= 15 minutes` (or `<= 0` / `null`), emits `null` and completes immediately.
      */
@@ -350,6 +356,11 @@ class Sub15MinRefreshTicker(
             }
         }
 
+    /**
+     * Merges a [current] reference timestamp with a [candidate] timestamp, discarding values that
+     * lie more than [CLOCK_JUMP_TOLERANCE_MS] ahead of [now] so backwards wall-clock jumps cannot
+     * freeze the countdown.
+     */
     private fun mergeReferenceTimestamp(
         current: Long,
         candidate: Long,
@@ -360,6 +371,10 @@ class Sub15MinRefreshTicker(
         return maxOf(validCurrent, validCandidate)
     }
 
+    /**
+     * Formats [remainingMillis] into a human-readable countdown string with singular/plural units,
+     * returning `"any moment now"` for durations under 1 second (`< 1_000L` ms).
+     */
     internal fun formatCountdown(remainingMillis: Long): String =
         when {
             remainingMillis < 1_000L -> {
