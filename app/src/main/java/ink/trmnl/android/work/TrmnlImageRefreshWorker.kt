@@ -75,32 +75,33 @@ class TrmnlImageRefreshWorker(
 
         Timber.tag(TAG).d("Work type: $workTypeValue, loadNextPluginImage: $loadNextPluginImage")
 
-        // Get device config
-        val deviceConfig: TrmnlDeviceConfig? = trmnlDeviceConfigDataStore.deviceConfigFlow.firstOrNull()
-
-        if (deviceConfig == null) {
-            Timber.tag(TAG).w("Device config and token is not set, skipping image refresh")
-            refreshLogManager.addFailureLog("No device config with API token found")
-            return Result.failure(
-                workDataOf(
-                    KEY_REFRESH_RESULT to FAILURE.name,
-                    KEY_ERROR_MESSAGE to "No device config with API token found",
-                    KEY_REFRESH_WORK_TYPE to workTypeValue,
-                ),
-            )
-        }
-
-        // Serialize the sub-15m freshness check, API fetch, and result/cache handling across worker instances
-        // so concurrent periodic + one-time workers cannot double-advance playlists or clobber fresh metadata
-        // with a late HTTP 429 error-state cache update.
+        // Serialize device config lookup, sub-15m freshness check, API fetch, and result/cache handling
+        // across worker instances so concurrent periodic + one-time workers see updated refresh rates,
+        // cannot double-advance playlists, and cannot clobber fresh metadata with a late HTTP 429 cache update.
         return refreshMutex.withLock {
+            // Get device config inside the lock so a waiting worker sees any refresh-rate/config update
+            // persisted by an immediately preceding worker run.
+            val deviceConfig: TrmnlDeviceConfig? = trmnlDeviceConfigDataStore.deviceConfigFlow.firstOrNull()
+
+            if (deviceConfig == null) {
+                Timber.tag(TAG).w("Device config and token is not set, skipping image refresh")
+                refreshLogManager.addFailureLog("No device config with API token found")
+                return@withLock Result.failure(
+                    workDataOf(
+                        KEY_REFRESH_RESULT to FAILURE.name,
+                        KEY_ERROR_MESSAGE to "No device config with API token found",
+                        KEY_REFRESH_WORK_TYPE to workTypeValue,
+                    ),
+                )
+            }
+
             val intervalSec = deviceConfig.refreshRateSecs
             if (workTypeValue == RefreshWorkType.PERIODIC.name &&
                 intervalSec in 1 until WORK_MANAGER_MINIMUM_INTERVAL_SECONDS
             ) {
                 val cachedMetadata = imageMetadataStore.imageMetadataFlow.firstOrNull()
                 if (cachedMetadata != null && cachedMetadata.url.isNotBlank()) {
-                    val isLastFetchSuccess = cachedMetadata.httpStatusCode == null || cachedMetadata.httpStatusCode == 200
+                    val isLastFetchSuccess = cachedMetadata.httpStatusCode == null || cachedMetadata.httpStatusCode.isHttpOk()
                     if (isLastFetchSuccess) {
                         val ageMs = System.currentTimeMillis() - cachedMetadata.timestamp
                         val jitterBufferMs = minOf(30_000L, (intervalSec * 1000L) / 4)
