@@ -4,9 +4,11 @@ import com.google.common.truth.Truth.assertThat
 import ink.trmnl.android.data.ImageMetadata
 import ink.trmnl.android.data.ImageMetadataStore
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -166,5 +168,94 @@ class TrmnlImageUpdateManagerTest {
             assertThat(firstResult).isNotEqualTo(secondResult)
             assertThat(firstResult?.url).isNotEqualTo(secondResult?.url)
             assertThat(firstResult?.refreshIntervalSecs).isNotEqualTo(secondResult?.refreshIntervalSecs)
+        }
+
+    @Test
+    fun `reportRefreshFailure preserves currently displayed image when preserveCachedImage is true`() =
+        runTest {
+            imageUpdateManager.updateImage(
+                imageUrl = testImageUrl,
+                refreshIntervalSecs = testRefreshIntervalSecs,
+            )
+
+            imageUpdateManager.reportRefreshFailure(
+                errorMessage = testErrorMessage,
+                preserveCachedImage = true,
+            )
+
+            val result = imageUpdateManager.imageUpdateFlow.first()
+            assertThat(result).isNotNull()
+            assertThat(result?.url).isEqualTo(testImageUrl)
+            assertThat(result?.errorMessage).isNull()
+        }
+
+    @Test
+    fun `reportRefreshFailure preserves cached image from store when flow is empty and preserveCachedImage is true`() =
+        runTest {
+            every { imageMetadataStore.imageMetadataFlow } returns flowOf(testImageMetadata)
+
+            imageUpdateManager.reportRefreshFailure(
+                errorMessage = testErrorMessage,
+                preserveCachedImage = true,
+            )
+
+            val result = imageUpdateManager.imageUpdateFlow.first()
+            assertThat(result).isEqualTo(testImageMetadata)
+            assertThat(result?.errorMessage).isNull()
+        }
+
+    @Test
+    fun `reportRefreshFailure emits error when preserveCachedImage is true and no cached image exists`() =
+        runTest {
+            every { imageMetadataStore.imageMetadataFlow } returns flowOf(null)
+
+            imageUpdateManager.reportRefreshFailure(
+                errorMessage = testErrorMessage,
+                preserveCachedImage = true,
+            )
+
+            val result = imageUpdateManager.imageUpdateFlow.first()
+            assertThat(result).isNotNull()
+            assertThat(result?.url).isEmpty()
+            assertThat(result?.errorMessage).isEqualTo(testErrorMessage)
+        }
+
+    @Test
+    fun `reportRefreshFailure emits error when flow is already in error state and preserveCachedImage is true`() =
+        runTest {
+            every { imageMetadataStore.imageMetadataFlow } returns flowOf(testImageMetadata)
+            imageUpdateManager.updateImage(
+                imageUrl = "",
+                errorMessage = "Previous error",
+            )
+
+            imageUpdateManager.reportRefreshFailure(
+                errorMessage = testErrorMessage,
+                preserveCachedImage = true,
+            )
+
+            val result = imageUpdateManager.imageUpdateFlow.first()
+            assertThat(result).isNotNull()
+            assertThat(result?.url).isEmpty()
+            assertThat(result?.errorMessage).isEqualTo(testErrorMessage)
+        }
+
+    @Test
+    fun `reportRefreshFailure emits error for manual refresh even when image is currently displayed`() =
+        runTest {
+            imageUpdateManager.updateImage(
+                imageUrl = testImageUrl,
+                refreshIntervalSecs = testRefreshIntervalSecs,
+            )
+
+            imageUpdateManager.reportRefreshFailure(
+                errorMessage = testErrorMessage,
+                preserveCachedImage = false,
+            )
+
+            val result = imageUpdateManager.imageUpdateFlow.first()
+            assertThat(result).isNotNull()
+            assertThat(result?.url).isEmpty()
+            assertThat(result?.errorMessage).isEqualTo(testErrorMessage)
         }
 }
