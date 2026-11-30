@@ -407,6 +407,9 @@ class Sub15MinRefreshTickerTest {
     fun `formatCountdown uses singular and plural units appropriately`() {
         assertThat(ticker.formatCountdown(0L)).isEqualTo("any moment now")
         assertThat(ticker.formatCountdown(-1_000L)).isEqualTo("any moment now")
+        assertThat(ticker.formatCountdown(1L)).isEqualTo("any moment now")
+        assertThat(ticker.formatCountdown(500L)).isEqualTo("any moment now")
+        assertThat(ticker.formatCountdown(999L)).isEqualTo("any moment now")
         assertThat(ticker.formatCountdown(1_000L)).isEqualTo("in 1 second")
         assertThat(ticker.formatCountdown(2_000L)).isEqualTo("in 2 seconds")
         assertThat(ticker.formatCountdown(59_000L)).isEqualTo("in 59 seconds")
@@ -442,5 +445,77 @@ class Sub15MinRefreshTickerTest {
             assertThat(schedule?.nextRefreshTimeMillis).isEqualTo(now + 241_000L)
             assertThat(schedule?.nextRefreshOnDateTime).isNotEmpty()
             coVerify(exactly = 0) { trmnlWorkScheduler.triggerScheduledRefresh() }
+        }
+
+    @Test
+    fun `observeTicks emits any moment now for positive sub-second remaining time`() =
+        runTest {
+            val now = 1_000_000L
+            // 500ms remaining on a 60s interval
+            val metadata =
+                ImageMetadata(
+                    url = "https://trmnl.com/image.png",
+                    refreshIntervalSecs = 60L,
+                    timestamp = now - 59_500L,
+                )
+            every { imageMetadataStore.imageMetadataFlow } returns MutableStateFlow(metadata)
+
+            val firstEmission =
+                ticker
+                    .observeTicks(
+                        intervalSeconds = 60L,
+                        isLoading = { false },
+                        onRefreshTriggered = {},
+                        clock = { now },
+                    ).first()
+
+            assertThat(firstEmission).isEqualTo("any moment now")
+            coVerify(exactly = 0) { trmnlWorkScheduler.triggerScheduledRefresh() }
+        }
+
+    @Test
+    fun `observeNextRefreshSchedule polls every second during sub-second remaining window`() =
+        runTest {
+            var currentTime = 1_000_000L
+            // 500ms remaining on a 60s interval
+            val metadataFlow =
+                MutableStateFlow<ImageMetadata?>(
+                    ImageMetadata(
+                        url = "https://trmnl.com/image.png",
+                        refreshIntervalSecs = 60L,
+                        timestamp = currentTime - 59_500L,
+                    ),
+                )
+            every { imageMetadataStore.imageMetadataFlow } returns metadataFlow
+
+            val emissions = mutableListOf<ActiveDisplayRefreshSchedule?>()
+            val job =
+                launch {
+                    ticker
+                        .observeNextRefreshSchedule(
+                            intervalSeconds = 60L,
+                            clock = { currentTime },
+                        ).take(2)
+                        .collect { emissions.add(it) }
+                }
+
+            // First emission at t=0: 500ms remaining -> "any moment now"
+            advanceTimeBy(100L)
+            assertThat(emissions).hasSize(1)
+            assertThat(emissions[0]?.timeUntilNextRefresh).isEqualTo("any moment now")
+
+            // Simulate refresh completing and updating metadata; should be observed after 1s (not 5s)
+            currentTime += 1_000L
+            metadataFlow.value =
+                ImageMetadata(
+                    url = "https://trmnl.com/image-new.png",
+                    refreshIntervalSecs = 60L,
+                    timestamp = currentTime,
+                )
+            advanceTimeBy(1_000L)
+            job.join()
+
+            assertThat(emissions).hasSize(2)
+            assertThat(emissions[1]?.timeUntilNextRefresh).isEqualTo("in 1 minute")
         }
 }

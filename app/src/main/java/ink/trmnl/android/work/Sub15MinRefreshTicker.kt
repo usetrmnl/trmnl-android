@@ -269,9 +269,8 @@ class Sub15MinRefreshTicker(
                         ),
                     )
 
-                    val remainingSeconds = remainingMillis / 1_000L
                     val delayMs =
-                        if (remainingSeconds in 1 until 60) {
+                        if (remainingMillis in 1 until 60_000L) {
                             POLL_DELAY_UNDER_MINUTE_MS
                         } else {
                             POLL_DELAY_DEFAULT_MS
@@ -285,7 +284,7 @@ class Sub15MinRefreshTicker(
 
     internal fun formatCountdown(remainingMillis: Long): String =
         when {
-            remainingMillis <= 0 -> {
+            remainingMillis < 1_000L -> {
                 "any moment now"
             }
 
