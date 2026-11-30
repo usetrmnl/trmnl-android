@@ -73,6 +73,15 @@ class Sub15MinRefreshTicker(
         intervalSeconds != null && intervalSeconds in 1 until WORK_MANAGER_MINIMUM_INTERVAL_SECONDS
 
     /**
+     * Returns `true` when the sub-15-minute active display ticker/schedule should be active:
+     * periodic refresh work is currently scheduled and [intervalSeconds] is strictly under 15 minutes.
+     */
+    fun shouldActivate(
+        intervalSeconds: Long?,
+        isPeriodicWorkScheduled: Boolean,
+    ): Boolean = isPeriodicWorkScheduled && isSub15MinInterval(intervalSeconds)
+
+    /**
      * Runs the sub-15-minute refresh ticker scoped to [Lifecycle.State.RESUMED].
      *
      * When the screen turns off or the app is backgrounded, the underlying coroutine is automatically
@@ -269,9 +278,8 @@ class Sub15MinRefreshTicker(
                         ),
                     )
 
-                    val remainingSeconds = remainingMillis / 1_000L
                     val delayMs =
-                        if (remainingSeconds in 1 until 60) {
+                        if (remainingMillis in 1 until 60_000L) {
                             POLL_DELAY_UNDER_MINUTE_MS
                         } else {
                             POLL_DELAY_DEFAULT_MS
@@ -285,7 +293,7 @@ class Sub15MinRefreshTicker(
 
     internal fun formatCountdown(remainingMillis: Long): String =
         when {
-            remainingMillis <= 0 -> {
+            remainingMillis < 1_000L -> {
                 "any moment now"
             }
 
