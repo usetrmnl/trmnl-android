@@ -12,7 +12,7 @@ TRMNL Android is a native Android app that displays TRMNL e-ink device content o
 - Min SDK: 28 (Android 9.0 Pie), Target SDK: 37 (Android 17.0)
 - UI: Jetpack Compose with Circuit UDF architecture (Slack's unidirectional data flow)
 - DI: Metro 1.4.1 (dev.zacsweers.metro) with MetroX Android for compile-time DI
-- Background Work: WorkManager 2.11.2 (15-minute minimum interval plus a 60-second scheduling buffer)
+- Background Work: WorkManager 2.11.2 (15-minute minimum interval + 60-second scheduling buffer for background/`>= 15m` work) + `Sub15MinRefreshTicker` (lifecycle-scoped foreground ticker for `< 15m` active-screen refreshes)
 - Networking: Retrofit 2.11.0 + OkHttp 4.12.0 + Moshi 1.15.2
 - Image Loading: Coil 3.4.0 with OkHttp integration
 - API Result Modeling: EitherNet 2.0.0 from Slack
@@ -138,12 +138,12 @@ app/src/main/java/ink/trmnl/android/
 - `@DependencyGraph(AppScope::class)` on `AppGraph` as the root component
 - Circuit integration: `arg("circuit.codegen.mode", "metro")`
 
-**Background Work:**
-- WorkManager with 15-minute minimum interval plus a 60-second scheduling buffer (Android OS limitation)
-- Periodic work: `IMAGE_REFRESH_PERIODIC_WORK_NAME` for scheduled refreshes
-- One-time work: `IMAGE_REFRESH_ONETIME_WORK_NAME` for manual refreshes
-- `TrmnlImageRefreshWorker` fetches image, logs results, returns URL
-- MainActivity observes WorkInfo and updates `TrmnlImageUpdateManager`
+**Background & Foreground Refresh Work:**
+- Hybrid refresh architecture: WorkManager with 15-minute minimum interval + 60-second scheduling buffer for background and `>= 15m` intervals (Android OS limitation), paired with `Sub15MinRefreshTicker` (scoped to `Lifecycle.State.RESUMED`) for exact `< 15m` active-screen refreshes and stale catch-up on resume
+- Periodic work: `IMAGE_REFRESH_PERIODIC_WORK_NAME` for background scheduled refreshes (cancelling periodic work also deactivates `Sub15MinRefreshTicker`)
+- One-time work: `IMAGE_REFRESH_ONETIME_WORK_NAME` for manual refreshes (`REPLACE`) and `Sub15MinRefreshTicker` scheduled refreshes (`KEEP`, tagged with `RefreshWorkType.PERIODIC`)
+- `TrmnlImageRefreshWorker` serializes config lookup, `< 15m` cache deduplication, network fetches, and cache updates via `refreshMutex`, logs results, and returns URL
+- MainActivity observes WorkInfo and updates `TrmnlImageUpdateManager` (preserving the displayed cached image on transient `PERIODIC` failures via `reportRefreshFailure`)
 - Workaround: Periodic work directly calls `TrmnlImageUpdateManager.updateImage()` due to observer limitations
 
 **Networking:**
@@ -233,7 +233,7 @@ The project uses optimized Gradle settings based on best practices from the [Now
 - **First build slow**: Expected for clean builds, ~1-2 minutes with optimized Gradle settings
 - **"Sharing is only supported for boot loader classes"**: Harmless Robolectric warning, tests still pass
 - **"INVISIBLE_REFERENCE" in NetworkingTools.kt:56**: Expected, uses internal Kotlin API (documented warning)
-- **WorkManager 15-min minimum**: Android OS limitation, plus a 60-second scheduling buffer, not a bug
+- **WorkManager 15-min minimum (background)**: Android OS limitation (+ 60-second scheduling buffer) for background/screen-off periodic jobs; active-screen `< 15m` intervals are handled by `Sub15MinRefreshTicker`
 - **Metro codegen errors about missing modules**: Run `assembleDebug` first to generate code
 
 ## Code Style
@@ -281,7 +281,7 @@ The project uses optimized Gradle settings based on best practices from the [Now
 From `.github/copilot-instructions.md`:
 - Always run format + lint + test before committing
 - Use Circuit's `@CircuitInject` for UI components
-- WorkManager periodic work has a 15-min minimum interval plus a 60-second scheduling buffer
+- Background WorkManager periodic work has a 15-min minimum interval + 60-second scheduling buffer; active-screen `< 15m` refreshes use `Sub15MinRefreshTicker`
 - Image loading handles HTTP 403 auto-refresh for expired URLs
 - Metro uses a Kotlin compiler plugin — no KAPT, no KSP for DI itself
 - Trust the documented build commands - they're CI-validated
