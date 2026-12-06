@@ -39,7 +39,7 @@ The app uses a modern Android architecture with the following components:
 
 ## Code Style and Formatting
 
-We use [ktlint](https://pinterest.github.io/ktlint/latest/) for Kotlin code formatting. Before submitting any changes, run:
+We use [ktlint](https://ktlint.github.io/ktlint/latest/) for Kotlin code formatting. Before submitting any changes, run:
 
 ```bash
 ./gradlew formatKotlin
