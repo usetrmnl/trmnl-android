@@ -1,45 +1,47 @@
 ================================================================================
-GOOGLE PLAY STORE LISTING - TRMNL
+GOOGLE PLAY STORE LISTING - TRMNL DISPLAY
 ================================================================================
 
-APPLICATION TITLE (Max 50 characters)
+APPLICATION TITLE (Max 30 characters)
 --------------------------------------------------------------------------------
-TRMNL
+TRMNL Display: ePaper & BYOS
 
 
 SHORT DESCRIPTION (Max 80 characters)
 --------------------------------------------------------------------------------
-Utility app to display TRMNL screens on any Android device
+Turn any Android phone, tablet, or e-ink device into a calm TRMNL display.
 
 
 FULL DESCRIPTION (Max 4000 characters)
 --------------------------------------------------------------------------------
-TRMNL serves as a digital display for TRMNL e-ink devices and BYOS installations. It can function both as a mirror for existing TRMNL devices or as a standalone TRMNL display connected directly to a Bring-Your-Own-Server (BYOS).
+Turn any Android phone, tablet, or e-ink device into a calm, distraction-free TRMNL ePaper display. Mirror an existing TRMNL device or run standalone connected to TRMNL (BYOD) or your own self-hosted BYOS server.
 
-> ⚠️ Note: TRMNL app currently requires device API key for non-BYOS based devices. TRMNL device must have a developer edition or BYOD license to enable device API key.
+Before You Install (Requirements):
+This app requires a valid TRMNL Device API Key or Device ID (MAC address). You can get one through any of the following:
+• An official TRMNL device with the Developer Edition add-on
+• A TRMNL BYOD (Bring Your Own Device) license
+• A self-hosted BYOS (Bring Your Own Server) installation
 
 Key Features:
-• API Token-based authentication with TRMNL/BYOS API
-• Automatic periodic image refresh from the server
-• Adaptive refresh rate based on server response config
-• Manual refresh capabilities and option to load next playlist image
-• Support for custom server URLs for BYOS installations
-• Refresh history logging for tracking & validation
-• Support for standard TRMNL, BYOD (Bring-Your-Own-Device), and BYOS (Bring-Your-Own-Server) configurations
+• TRMNL, BYOD & BYOS support — mirror an existing screen or connect to a custom server URL
+• Adaptive automatic refresh — OS-optimized WorkManager scheduling that respects your server's refresh interval and conserves battery
+• Display Controls — manually reload, advance to the next playlist image, or save the current screen
+• Device model selection — configure display specs for your screen or e-ink tablet
+• Refresh history & HTTP response inspector — track every sync, refresh rate, and API response for easy troubleshooting
+• Works without Google Play Services — ideal for Android e-ink tablets and dedicated wall/desk displays
+• Open-source (MIT license), free, and completely ad-free
 
-The app requires a valid access token or device MAC address to connect to TRMNL services. You can obtain this through:
-• Owning a TRMNL device with the developer edition add-on
-• Purchasing the BYOD product
-• Having a self-serve installation of TRMNL service using BYOS
+Perfect For:
+✓ TRMNL device owners who want a companion or secondary display
+✓ Giving an older Android tablet or e-ink reader a second life as a desk or wall dashboard
+✓ BYOD (Bring Your Own Device) and self-hosted BYOS enthusiasts
+✓ Developers building and testing TRMNL plugins
 
-Perfect for:
-✓ TRMNL device owners who want a mobile companion display
-✓ Developers testing TRMNL integrations
-✓ BYOD (Bring Your Own Device) users
-✓ BYOS (Bring Your Own Server) installations
-✓ Anyone with e-ink tablets looking for a smart display solution using TRMNL services
-
-Visit https://trmnl.com for more information about TRMNL devices and services.
+Notes & Support:
+• Requires Android 9.0 (API 28) or higher.
+• On some e-ink tablets with strict battery optimization, configure "keep screen on" in your device's system settings for always-on use.
+• Learn more at https://trmnl.com
+• Source code, docs, and issue tracker: https://github.com/usetrmnl/trmnl-android
 
 
 CATEGORY
@@ -88,52 +90,20 @@ No ads
 
 WHAT'S NEW (Release Notes)
 --------------------------------------------------------------------------------
-🎉 First Google Play Release!
+Per-release changelogs are maintained in:
+  fastlane/metadata/android/en-US/changelogs/{VERSION_CODE}.txt
 
-TRMNL is now officially available! Transform your Android device into a smart display for TRMNL e-ink devices and BYOS installations.
-
-✨ What's New:
-• Connect to TRMNL/BYOS server with API tokens
-• Automatic periodic image refresh
-• Manual refresh and playlist navigation
-• Custom server URL support for BYOS
-• Refresh history tracking
-
-📱 Requirements:
-• TRMNL device with developer edition, BYOD subscription, or BYOS installation
-
-Learn more at https://trmnl.com
-
-
-🎉 Version 2.1.0 - Reliability & Performance Update
-
-🐛 Bug Fixes:
-• Fixed API connectivity with updated trmnl.com domain
-• Fixed HTTP 429 rate limit handling with smart retry logic
-• Fixed playlist auto-advance for proper content cycling
-• Added confirmation dialog to prevent accidental log deletion
-
-✨ Enhancements:
-• Improved error logging with detailed API information
-• Better debugging capabilities for troubleshooting
-• Enhanced user experience with visual feedback
-
-This release significantly improves app stability and core functionality. Recommended update for all users!
-
-
-PROMOTIONAL TEXT (Max 170 characters - Optional)
---------------------------------------------------------------------------------
-Transform your Android device into a smart TRMNL display. Perfect for e-ink tablets, phones, and productivity enthusiasts.
+Copy the latest changelog file into Google Play Console when uploading a new AAB.
 
 
 APP ACCESS
 --------------------------------------------------------------------------------
-Special access: None required
+Special access: Requires a TRMNL access token / BYOD license or BYOS server URL.
 
 The app requires:
 • Internet access to fetch display content from TRMNL/BYOS servers
 • Wake lock permission to keep screen on (optional, user-controlled)
-• Background work for periodic refresh scheduling
+• Background work (WorkManager) for periodic refresh scheduling
 
 
 TARGET AUDIENCE
@@ -142,83 +112,44 @@ Age: 13+
 Target Audience: Tech enthusiasts, productivity users, TRMNL device owners, developers
 
 
-SIMILAR APPS (For research/comparison)
+STORE GRAPHICS & SCREENSHOTS
 --------------------------------------------------------------------------------
-• DAKboard
-• Magic Mirror
-• Digital Dashboard
+Generated reproducibly using the Play Store asset pipeline:
+  scripts/play-store/README.md
+  scripts/play-store/DESIGN_SPEC.md
 
-
-SCREENSHOTS REQUIREMENTS
---------------------------------------------------------------------------------
-Phone Screenshots: 
-- Minimum 2 screenshots required
-- Recommended size: 1080 x 1920 pixels (9:16 ratio)
-- Formats: JPEG or 24-bit PNG (no alpha)
-
-Tablet Screenshots (7-inch):
-- Optional but recommended
-- Size: 1200 x 1920 pixels
-
-Tablet Screenshots (10-inch):
-- Optional but recommended  
-- Size: 1920 x 1200 pixels or 2560 x 1600 pixels
-
-
-FEATURE GRAPHIC
---------------------------------------------------------------------------------
-Recommended size: 1024 x 500 pixels
-Format: JPEG or 24-bit PNG (no alpha)
-
-
-APP ICON
---------------------------------------------------------------------------------
-Size: 512 x 512 pixels
-Format: 32-bit PNG (with alpha)
+Output dimensions:
+• Phone Screenshots: 1080 x 1920 px (24-bit PNG, no alpha) — 6 slides (1–2 panoramic hero)
+• 10-Inch Tablet Screenshots: 1920 x 1200 px (24-bit PNG, no alpha) — 5 slides (also upload to 7-inch slot)
+• Feature Graphic: 1024 x 500 px (24-bit PNG, no alpha)
+• App Icon: 512 x 512 px (32-bit PNG with alpha) — project-resources/google-play/ic_launcher-playstore.png
 
 
 STORE LISTING CHECKLIST
 --------------------------------------------------------------------------------
-✓ Application title (under 50 characters)
-✓ Short description (under 80 characters)
-✓ Full description (under 4000 characters)
-✓ App screenshots (minimum 2 for phone)
+✓ Application title (max 30 characters)
+✓ Short description (max 80 characters)
+✓ Full description (max 4000 characters)
+✓ Phone screenshots (6 slides, uploaded in order 01..06)
+✓ Tablet screenshots (7-inch & 10-inch slots)
 ✓ High-res icon (512 x 512 PNG)
-✓ Feature graphic (1024 x 500 - recommended)
-✓ Application category
+✓ Feature graphic (1024 x 500 PNG)
+✓ Application category & tags
 ✓ Content rating questionnaire
-✓ Privacy policy URL
-✓ Contact email
-
-Optional but recommended:
-○ Promotional text
-○ Tablet screenshots
-○ Promotional video/YouTube link
-○ Promo graphic (180 x 120)
+✓ Privacy policy URL & contact email
 
 
 TESTING NOTES
 --------------------------------------------------------------------------------
 To test the app, you'll need:
-1. A valid TRMNL access token or device MAC address
+1. A valid TRMNL access token or device MAC address (or a BYOS server URL)
 2. Internet connection
 3. Android device running Android 9.0 (API 28) or higher
 
 The app can be tested without a physical TRMNL device if you have:
-- BYOD (Bring Your Own Device) subscription from TRMNL
-- BYOS (Bring Your Own Server) installation
-- TRMNL device with developer edition add-on
-
-
-IMPORTANT NOTES FOR GOOGLE PLAY SUBMISSION
---------------------------------------------------------------------------------
-1. Make sure you have a valid privacy policy URL before submission
-2. Complete the content rating questionnaire accurately
-3. Provide clear screenshots showing the main features
-4. Test the app thoroughly on different Android versions
-5. Ensure all contact information is accurate and monitored
-6. Review Google Play's Developer Program Policies
-7. Set up your developer account payment profile (one-time $25 fee)
+- A BYOD (Bring Your Own Device) license from TRMNL
+- A self-hosted BYOS (Bring Your Own Server) installation
+- A TRMNL device with the Developer Edition add-on
 
 
 ================================================================================
