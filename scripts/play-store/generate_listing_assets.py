@@ -778,9 +778,36 @@ def build_readme_banner_html(
     primary_uri: str,
     secondary_uri: str,
     phone_uri: str | None = None,
+    theme_name: str = "dark",
 ) -> str:
-    theme = THEMES["dark"]
+    theme = THEMES[theme_name]
+    is_dark = theme_name == "dark"
     css = base_css(theme, 1800, 600)
+    grid_color = "rgba(239, 235, 228, 0.045)" if is_dark else "rgba(34, 32, 30, 0.055)"
+    glow_bg = (
+        "radial-gradient(circle, rgba(248, 101, 75, 0.22) 0%, rgba(248, 101, 75, 0.05) 45%, transparent 72%)"
+        if is_dark
+        else "radial-gradient(circle, rgba(248, 101, 75, 0.14) 0%, rgba(248, 101, 75, 0.03) 45%, transparent 72%)"
+    )
+    pill_bg = "rgba(239, 235, 228, 0.08)" if is_dark else "rgba(34, 32, 30, 0.06)"
+    pill_border = "rgba(239, 235, 228, 0.20)" if is_dark else "rgba(34, 32, 30, 0.16)"
+    pill_ink = "#EFEBE4" if is_dark else "#22201E"
+    icon_shadow = "0 12px 28px rgba(0, 0, 0, 0.4)" if is_dark else "0 10px 24px rgba(34, 32, 30, 0.22)"
+    primary_shadow = (
+        "0 40px 88px rgba(0, 0, 0, 0.64), 0 12px 28px rgba(0, 0, 0, 0.42)"
+        if is_dark
+        else "0 34px 74px rgba(34, 32, 30, 0.26), 0 10px 24px rgba(34, 32, 30, 0.16)"
+    )
+    secondary_shadow = (
+        "0 32px 72px rgba(0, 0, 0, 0.56)"
+        if is_dark
+        else "0 28px 60px rgba(34, 32, 30, 0.22)"
+    )
+    phone_shadow = (
+        "0 32px 68px rgba(0, 0, 0, 0.68)"
+        if is_dark
+        else "0 28px 60px rgba(34, 32, 30, 0.30)"
+    )
     pills_html = "".join(
         f'<span class="banner-pill">{html.escape(p)}</span>'
         for p in banner_cfg.get("pills", [])
@@ -811,8 +838,8 @@ def build_readme_banner_html(
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(to right, rgba(239, 235, 228, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(239, 235, 228, 0.045) 1px, transparent 1px);
+    linear-gradient(to right, {grid_color} 1px, transparent 1px),
+    linear-gradient(to bottom, {grid_color} 1px, transparent 1px);
   background-size: 72px 72px;
   mask-image: radial-gradient(ellipse at 64% 50%, black 25%, transparent 82%);
   pointer-events: none;
@@ -823,7 +850,7 @@ def build_readme_banner_html(
   top: -120px;
   width: 720px;
   height: 720px;
-  background: radial-gradient(circle, rgba(248, 101, 75, 0.22) 0%, rgba(248, 101, 75, 0.05) 45%, transparent 72%);
+  background: {glow_bg};
   pointer-events: none;
 }}
 .left {{
@@ -843,7 +870,7 @@ def build_readme_banner_html(
   width: 76px;
   height: 76px;
   border-radius: 18px;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
+  box-shadow: {icon_shadow};
 }}
 .eyebrow {{
   font-size: 15px;
@@ -877,9 +904,9 @@ def build_readme_banner_html(
 .banner-pill {{
   padding: 9px 20px;
   border-radius: 999px;
-  background: rgba(239, 235, 228, 0.08);
-  border: 1.5px solid rgba(239, 235, 228, 0.20);
-  color: #EFEBE4;
+  background: {pill_bg};
+  border: 1.5px solid {pill_border};
+  color: {pill_ink};
   font-size: 16px;
   font-weight: 520;
   letter-spacing: 0.07em;
@@ -894,7 +921,7 @@ def build_readme_banner_html(
   border-radius: 26px;
   background: #1B1917;
   border: 1.5px solid rgba(239, 235, 228, 0.14);
-  box-shadow: 0 32px 72px rgba(0, 0, 0, 0.56);
+  box-shadow: {secondary_shadow};
   transform: rotate(5.5deg);
   z-index: 2;
 }}
@@ -913,7 +940,7 @@ def build_readme_banner_html(
   border-radius: 28px;
   background: linear-gradient(145deg, #2E2A26 0%, #191715 100%);
   border: 1.5px solid rgba(239, 235, 228, 0.20);
-  box-shadow: 0 40px 88px rgba(0, 0, 0, 0.64), 0 12px 28px rgba(0, 0, 0, 0.42);
+  box-shadow: {primary_shadow};
   transform: rotate(-4deg);
   z-index: 3;
 }}
@@ -937,7 +964,7 @@ def build_readme_banner_html(
   background: linear-gradient(180deg, #2B2723 0%, #181614 100%);
   border: 1.5px solid rgba(239, 235, 228, 0.22);
   border-bottom: none;
-  box-shadow: 0 32px 68px rgba(0, 0, 0, 0.68);
+  box-shadow: {phone_shadow};
   transform: rotate(3.5deg);
   z-index: 4;
 }}
@@ -1139,20 +1166,34 @@ def main() -> None:
         render_html_to_png(chrome_bin, fg_html, 1024, 500, fg_png, tmp_dir)
         print(f"  ✓ {fg_png.relative_to(REPO_ROOT)}")
 
-        # 4b. Optional GitHub README Hero Banner (1800x600)
+        # 4b. Optional GitHub README Hero Banners (1800x600 dark & light)
         banner_cfg = cfg.get("readme_banner")
         if banner_cfg:
             phone_slot = banner_cfg.get("phone_slot")
-            banner_html = build_readme_banner_html(
-                banner_cfg,
-                icon_uri,
-                get_screenshot_uri(banner_cfg["primary_slot"], "tablet_fullscreen"),
-                get_screenshot_uri(banner_cfg["secondary_slot"], "tablet_fullscreen"),
-                get_screenshot_uri(phone_slot, "phone") if phone_slot else None,
-            )
-            banner_png = resolve_path(banner_cfg["output_path"])
-            render_html_to_png(chrome_bin, banner_html, 1800, 600, banner_png, tmp_dir, scale=2)
-            print(f"  ✓ {banner_png.relative_to(REPO_ROOT)}")
+            primary_uri = get_screenshot_uri(banner_cfg["primary_slot"], "tablet_fullscreen")
+            secondary_uri = get_screenshot_uri(banner_cfg["secondary_slot"], "tablet_fullscreen")
+            phone_uri = get_screenshot_uri(phone_slot, "phone") if phone_slot else None
+
+            banner_variants: list[tuple[str, str]] = []
+            if "output_path_dark" in banner_cfg:
+                banner_variants.append(("dark", banner_cfg["output_path_dark"]))
+            if "output_path_light" in banner_cfg:
+                banner_variants.append(("paper", banner_cfg["output_path_light"]))
+            if "output_path" in banner_cfg:
+                banner_variants.append(("dark", banner_cfg["output_path"]))
+
+            for theme_name, out_rel in banner_variants:
+                banner_html = build_readme_banner_html(
+                    banner_cfg,
+                    icon_uri,
+                    primary_uri,
+                    secondary_uri,
+                    phone_uri,
+                    theme_name=theme_name,
+                )
+                banner_png = resolve_path(out_rel)
+                render_html_to_png(chrome_bin, banner_html, 1800, 600, banner_png, tmp_dir, scale=2)
+                print(f"  ✓ {banner_png.relative_to(REPO_ROOT)}")
 
         # 5. Preview Contact Sheet
         preview_png = out_dir / "preview-grid.png"

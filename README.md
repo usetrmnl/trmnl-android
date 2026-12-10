@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="project-resources/gh-banner/readme-banner.png" alt="TRMNL Display — Turn any Android phone, tablet, or ePaper device into a quiet TRMNL display" width="100%" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="project-resources/gh-banner/readme-banner-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="project-resources/gh-banner/readme-banner-light.png" />
+    <img src="project-resources/gh-banner/readme-banner-light.png" alt="TRMNL Display — Turn any Android phone, tablet, or ePaper device into a quiet TRMNL display" width="100%" />
+  </picture>
 </p>
 
 [![Android CI](https://github.com/usetrmnl/trmnl-android/actions/workflows/android.yml/badge.svg)](https://github.com/usetrmnl/trmnl-android/actions/workflows/android.yml) [![Android Release Build](https://github.com/usetrmnl/trmnl-android/actions/workflows/android-release.yml/badge.svg)](https://github.com/usetrmnl/trmnl-android/actions/workflows/android-release.yml) [![latest-build](https://badgen.net/github/release/usetrmnl/trmnl-android?label=Latest%20Build)](https://github.com/usetrmnl/trmnl-android/releases/latest) [![](https://playbadges.pavi2410.com/badge/downloads?id=ink.trmnl.android&pretty)](https://play.google.com/store/apps/details?id=ink.trmnl.android&pcampaignid=web_share)

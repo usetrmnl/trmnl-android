@@ -125,7 +125,7 @@ In **Google Play Console → Grow users → Store presence → Main store listin
 1. **Feature graphic (`1024×500`):** Upload `feature-graphic.png`.
 2. **Phone screenshots (`1080×1920`):** Upload `phone/01_hero_left.png` through `phone/06_logs.png` **in exact numerical order** so `01_hero_left.png` and `02_hero_right.png` sit adjacent as a panoramic hero.
 3. **10-inch tablet screenshots (`1920×1200`):** Upload `tablet-10inch/01_tablet_hero.png` through `05_tablet_logs.png` in order.
-4. *(Optional)* If `"readme_banner"` is present in the config, the script also regenerates `project-resources/gh-banner/readme-banner.png` (`1800×600` 3:1 hero banner embedded at the top of the repo `README.md`).
+4. *(Optional)* If `"readme_banner"` is present in the config, the script also regenerates both dark (`project-resources/gh-banner/readme-banner-dark.png`) and light (`project-resources/gh-banner/readme-banner-light.png`) `1800×600` 3:1 hero banners embedded via `<picture>` at the top of `README.md`.
 5. *(Optional)* Sync the generated tablet screenshots or feature graphic into `fastlane/metadata/android/en-US/images/` if you want Fastlane metadata to match.
 
 ---
