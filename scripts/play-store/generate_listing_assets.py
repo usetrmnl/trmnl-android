@@ -228,7 +228,13 @@ def base_css(theme: dict[str, str], width: int, height: int) -> str:
 
 
 def render_html_to_png(
-    chrome_bin: str, html_content: str, width: int, height: int, out_png: Path, tmp_dir: Path
+    chrome_bin: str,
+    html_content: str,
+    width: int,
+    height: int,
+    out_png: Path,
+    tmp_dir: Path,
+    scale: int = 1,
 ) -> None:
     html_file = tmp_dir / f"{out_png.stem}.html"
     raw_png = tmp_dir / f"{out_png.stem}_raw.png"
@@ -240,7 +246,7 @@ def render_html_to_png(
         "--disable-gpu",
         "--no-sandbox",
         "--hide-scrollbars",
-        "--force-device-scale-factor=1",
+        f"--force-device-scale-factor={scale}",
         f"--window-size={width},{height}",
         f"--screenshot={raw_png}",
         html_file.resolve().as_uri(),
@@ -251,10 +257,13 @@ def render_html_to_png(
             f"Chrome rendering failed for {out_png.name}:\n{res.stderr}"
         )
 
-    # Convert to 24-bit RGB (no alpha) at exact target dimensions for Google Play
+    # Convert to 24-bit RGB (no alpha) at exact target dimensions for Google Play / GitHub
     im = Image.open(raw_png).convert("RGB")
+    expected_scaled = (width * scale, height * scale)
+    if im.size != expected_scaled:
+        im = im.crop((0, 0, min(im.width, expected_scaled[0]), min(im.height, expected_scaled[1])))
     if im.size != (width, height):
-        im = im.crop((0, 0, width, height))
+        im = im.resize((width, height), Image.Resampling.LANCZOS)
     out_png.parent.mkdir(parents=True, exist_ok=True)
     im.save(out_png, "PNG", optimize=True)
 
@@ -1142,7 +1151,7 @@ def main() -> None:
                 get_screenshot_uri(phone_slot, "phone") if phone_slot else None,
             )
             banner_png = resolve_path(banner_cfg["output_path"])
-            render_html_to_png(chrome_bin, banner_html, 1800, 600, banner_png, tmp_dir)
+            render_html_to_png(chrome_bin, banner_html, 1800, 600, banner_png, tmp_dir, scale=2)
             print(f"  ✓ {banner_png.relative_to(REPO_ROOT)}")
 
         # 5. Preview Contact Sheet
