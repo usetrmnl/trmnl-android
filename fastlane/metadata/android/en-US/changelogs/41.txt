@@ -1,0 +1,6 @@
+- Updated to the latest version (2.16.0)
+- Added sub-15-minute active display refresh ticker for faster updates while the screen is open
+- Preserved cached display image on transient periodic refresh failures
+- Added Google Play In-App Review prompt for active configured users
+- Added Rate on Google Play link in About App
+- Improved refresh schedule display and worker reliability
