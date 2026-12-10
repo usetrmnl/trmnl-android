@@ -19,3 +19,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Google Play In-App Review KTX (2.0.2) references this compile-time-only GMS annotation
+# in its generated OnSuccessListener SAM wrapper, which is not packaged at runtime.
+-dontwarn com.google.android.gms.common.annotation.NoNullnessRewrite
