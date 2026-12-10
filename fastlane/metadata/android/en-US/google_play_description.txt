@@ -9,37 +9,37 @@ TRMNL Display: ePaper & BYOS
 
 SHORT DESCRIPTION (Max 80 characters)
 --------------------------------------------------------------------------------
-Turn any Android phone, tablet, or e-ink device into a calm TRMNL display.
+Turn any Android phone, tablet, or ePaper device into a quiet TRMNL display.
 
 
 FULL DESCRIPTION (Max 4000 characters)
 --------------------------------------------------------------------------------
-Turn any Android phone, tablet, or e-ink device into a calm, distraction-free TRMNL ePaper display. Mirror an existing TRMNL device or run standalone connected to TRMNL (BYOD) or your own self-hosted BYOS server.
+Turn any Android phone, tablet, or ePaper device into a quiet, focused TRMNL display. Surface your calendar, weather, dashboards, and 1,000+ plugins at a glance — nothing to scroll, no notifications. Mirror an existing TRMNL device or run standalone with BYOD or your own self-hosted BYOS server.
 
 Before You Install (Requirements):
 This app requires a valid TRMNL Device API Key or Device ID (MAC address). You can get one through any of the following:
 • An official TRMNL device with the Developer Edition add-on
 • A TRMNL BYOD (Bring Your Own Device) license
-• A self-hosted BYOS (Bring Your Own Server) installation
+• A self-hosted BYOS (Build Your Own Server) installation
 
 Key Features:
 • TRMNL, BYOD & BYOS support — mirror an existing screen or connect to a custom server URL
 • Adaptive automatic refresh — OS-optimized WorkManager scheduling that respects your server's refresh interval and conserves battery
 • Display Controls — manually reload, advance to the next playlist image, or save the current screen
-• Device model selection — configure display specs for your screen or e-ink tablet
+• Device model selection — configure display specs for your screen or ePaper tablet
 • Refresh history & HTTP response inspector — track every sync, refresh rate, and API response for easy troubleshooting
-• Works without Google Play Services — ideal for Android e-ink tablets and dedicated wall/desk displays
+• Works without Google Play Services — ideal for Android ePaper tablets and dedicated wall or desk displays
 • Open-source (MIT license), free, and completely ad-free
 
 Perfect For:
 ✓ TRMNL device owners who want a companion or secondary display
-✓ Giving an older Android tablet or e-ink reader a second life as a desk or wall dashboard
-✓ BYOD (Bring Your Own Device) and self-hosted BYOS enthusiasts
+✓ Giving an older Android tablet or ePaper reader a second life as a desk or wall dashboard
+✓ BYOD (Bring Your Own Device) and self-hosted BYOS (Build Your Own Server) enthusiasts
 ✓ Developers building and testing TRMNL plugins
 
 Notes & Support:
 • Requires Android 9.0 (API 28) or higher.
-• On some e-ink tablets with strict battery optimization, configure "keep screen on" in your device's system settings for always-on use.
+• On some ePaper tablets with strict battery optimization, configure "keep screen on" in your device's system settings for always-on use.
 • Learn more at https://trmnl.com
 • Source code, docs, and issue tracker: https://github.com/usetrmnl/trmnl-android
 
@@ -52,7 +52,7 @@ Secondary: Tools
 
 TAGS/KEYWORDS (Max 5 tags, separated by commas)
 --------------------------------------------------------------------------------
-e-ink display, smart display, TRMNL, productivity dashboard, information display
+ePaper display, smart display, TRMNL, productivity dashboard, information display
 
 
 CONTENT RATING
@@ -148,7 +148,7 @@ To test the app, you'll need:
 
 The app can be tested without a physical TRMNL device if you have:
 - A BYOD (Bring Your Own Device) license from TRMNL
-- A self-hosted BYOS (Bring Your Own Server) installation
+- A self-hosted BYOS (Build Your Own Server) installation
 - A TRMNL device with the Developer Edition add-on
 
 
