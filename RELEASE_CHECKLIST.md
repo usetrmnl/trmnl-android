@@ -104,6 +104,14 @@ Unzipped artifact that is used for release:
 </details>
 
 
+## 5. Refresh Release Screenshots & Play Store Assets (Optional)
+
+When a release introduces visible UI changes or new screens, capture fresh phone + tablet release screenshots and regenerate the Google Play Store & GitHub README assets using the reproducible pipeline:
+
+- Follow the step-by-step capture, selection, and generation guide in [`scripts/play-store/README.md`](scripts/play-store/README.md).
+- Visual tokens and Play Store layout specs are documented in [`scripts/play-store/DESIGN_SPEC.md`](scripts/play-store/DESIGN_SPEC.md).
+
+
 ## Troubleshooting
 
 If you encounter issues with the version management workflow:
