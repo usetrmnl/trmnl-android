@@ -1,0 +1,930 @@
+#!/usr/bin/env python3
+"""
+TRMNL Display — Reproducible Google Play Store Asset Generator
+
+Generates Google Play Store marketing screenshots and feature graphic using
+the official trmnl.com design tokens, TRMNL Sans variable font, and real app
+screenshots specified in a JSON config file.
+
+Usage:
+    python3 scripts/play-store/generate_listing_assets.py \
+        --config scripts/play-store/config.v2.13.0.json
+
+Requirements:
+    - Python 3.9+
+    - Pillow (pip3 install pillow)
+    - Google Chrome or Chromium (set CHROME_BIN env var if non-standard path)
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from PIL import Image, ImageDraw
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPT_DIR.parent.parent
+FONT_PATH = SCRIPT_DIR / "fonts" / "trmnl-sans-latin-wdth-wght.woff2"
+
+# Official trmnl.com (lander_v2) design system themes
+THEMES: dict[str, dict[str, str]] = {
+    "dark": {
+        "bg": "#27231F",
+        "bg_accent": "radial-gradient(circle at 82% 20%, rgba(248, 101, 75, 0.16), transparent 55%), radial-gradient(circle at 12% 88%, rgba(217, 195, 160, 0.08), transparent 50%)",
+        "ink": "#EFEBE4",
+        "ink_sub": "rgba(239, 235, 228, 0.76)",
+        "eyebrow_bg": "rgba(248, 101, 75, 0.18)",
+        "eyebrow_ink": "#FF8770",
+        "eyebrow_border": "rgba(248, 101, 75, 0.38)",
+        "rule": "rgba(239, 235, 228, 0.14)",
+        "grain_opacity": "0.055",
+        "bezel_shadow": "0 40px 90px rgba(0, 0, 0, 0.58), 0 12px 28px rgba(0, 0, 0, 0.42)",
+    },
+    "paper": {
+        "bg": "#F2EFE9",
+        "bg_accent": "radial-gradient(circle at 85% 12%, rgba(248, 101, 75, 0.08), transparent 48%)",
+        "ink": "#22201E",
+        "ink_sub": "rgba(34, 32, 30, 0.72)",
+        "eyebrow_bg": "rgba(248, 101, 75, 0.12)",
+        "eyebrow_ink": "#D94C33",
+        "eyebrow_border": "rgba(248, 101, 75, 0.28)",
+        "rule": "rgba(34, 32, 30, 0.12)",
+        "grain_opacity": "0.04",
+        "bezel_shadow": "0 36px 80px rgba(34, 32, 30, 0.24), 0 10px 24px rgba(34, 32, 30, 0.14)",
+    },
+    "sage": {
+        "bg": "#B8B7A2",
+        "bg_accent": "radial-gradient(circle at 18% 12%, rgba(246, 244, 240, 0.34), transparent 52%)",
+        "ink": "#1F1D1B",
+        "ink_sub": "rgba(31, 29, 27, 0.78)",
+        "eyebrow_bg": "rgba(31, 29, 27, 0.09)",
+        "eyebrow_ink": "#1F1D1B",
+        "eyebrow_border": "rgba(31, 29, 27, 0.18)",
+        "rule": "rgba(31, 29, 27, 0.14)",
+        "grain_opacity": "0.045",
+        "bezel_shadow": "0 36px 80px rgba(31, 29, 27, 0.28), 0 10px 24px rgba(31, 29, 27, 0.16)",
+    },
+    "sand": {
+        "bg": "#D9C3A0",
+        "bg_accent": "radial-gradient(circle at 80% 10%, rgba(246, 244, 240, 0.34), transparent 50%)",
+        "ink": "#22201E",
+        "ink_sub": "rgba(34, 32, 30, 0.76)",
+        "eyebrow_bg": "rgba(34, 32, 30, 0.09)",
+        "eyebrow_ink": "#22201E",
+        "eyebrow_border": "rgba(34, 32, 30, 0.18)",
+        "rule": "rgba(34, 32, 30, 0.14)",
+        "grain_opacity": "0.045",
+        "bezel_shadow": "0 36px 80px rgba(34, 32, 30, 0.26), 0 10px 24px rgba(34, 32, 30, 0.15)",
+    },
+    "clay": {
+        "bg": "#CCA28F",
+        "bg_accent": "radial-gradient(circle at 20% 10%, rgba(246, 244, 240, 0.28), transparent 50%)",
+        "ink": "#22201E",
+        "ink_sub": "rgba(34, 32, 30, 0.78)",
+        "eyebrow_bg": "rgba(34, 32, 30, 0.09)",
+        "eyebrow_ink": "#22201E",
+        "eyebrow_border": "rgba(34, 32, 30, 0.18)",
+        "rule": "rgba(34, 32, 30, 0.14)",
+        "grain_opacity": "0.045",
+        "bezel_shadow": "0 36px 80px rgba(34, 32, 30, 0.28), 0 10px 24px rgba(34, 32, 30, 0.16)",
+    },
+    "lavender": {
+        "bg": "#CDC6DD",
+        "bg_accent": "radial-gradient(circle at 80% 12%, rgba(246, 244, 240, 0.32), transparent 50%)",
+        "ink": "#22201E",
+        "ink_sub": "rgba(34, 32, 30, 0.76)",
+        "eyebrow_bg": "rgba(34, 32, 30, 0.09)",
+        "eyebrow_ink": "#22201E",
+        "eyebrow_border": "rgba(34, 32, 30, 0.18)",
+        "rule": "rgba(34, 32, 30, 0.14)",
+        "grain_opacity": "0.045",
+        "bezel_shadow": "0 36px 80px rgba(34, 32, 30, 0.26), 0 10px 24px rgba(34, 32, 30, 0.15)",
+    },
+    "rose": {
+        "bg": "#D4B5A8",
+        "bg_accent": "radial-gradient(circle at 20% 12%, rgba(246, 244, 240, 0.30), transparent 50%)",
+        "ink": "#22201E",
+        "ink_sub": "rgba(34, 32, 30, 0.76)",
+        "eyebrow_bg": "rgba(34, 32, 30, 0.09)",
+        "eyebrow_ink": "#22201E",
+        "eyebrow_border": "rgba(34, 32, 30, 0.18)",
+        "rule": "rgba(34, 32, 30, 0.14)",
+        "grain_opacity": "0.045",
+        "bezel_shadow": "0 36px 80px rgba(34, 32, 30, 0.26), 0 10px 24px rgba(34, 32, 30, 0.15)",
+    },
+}
+
+GRAIN_SVG_URI = (
+    "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E"
+    "%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='3' "
+    "stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E"
+    "%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")"
+)
+
+
+def find_chrome() -> str:
+    env_bin = os.environ.get("CHROME_BIN")
+    if env_bin and Path(env_bin).exists():
+        return env_bin
+    candidates = [
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Chromium.app/Contents/MacOS/Chromium",
+        "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+        shutil.which("google-chrome"),
+        shutil.which("chromium"),
+        shutil.which("chromium-browser"),
+    ]
+    for candidate in candidates:
+        if candidate and Path(candidate).exists():
+            return str(candidate)
+    raise RuntimeError(
+        "Google Chrome or Chromium not found. Install Chrome or set CHROME_BIN."
+    )
+
+
+def resolve_path(rel_or_abs: str) -> Path:
+    p = Path(rel_or_abs)
+    return p if p.is_absolute() else (REPO_ROOT / p).resolve()
+
+
+def crop_screenshot(
+    src_path: Path, dst_path: Path, top_frac: float, bottom_frac: float
+) -> Path:
+    im = Image.open(src_path).convert("RGB")
+    w, h = im.size
+    top = int(round(h * top_frac))
+    bottom = int(round(h * (1.0 - bottom_frac)))
+    cropped = im.crop((0, top, w, bottom))
+    cropped.save(dst_path, "PNG")
+    return dst_path
+
+
+def base_css(theme: dict[str, str], width: int, height: int) -> str:
+    font_uri = FONT_PATH.resolve().as_uri()
+    return f"""
+    @font-face {{
+      font-family: 'TRMNL Sans';
+      src: url('{font_uri}') format('woff2');
+      font-weight: 100 900;
+      font-stretch: 62.5% 125%;
+      font-style: normal;
+    }}
+    * {{
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }}
+    html, body {{
+      width: {width}px;
+      height: {height}px;
+      overflow: hidden;
+      font-family: 'TRMNL Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: {theme['bg']};
+      background-image: {theme['bg_accent']};
+      color: {theme['ink']};
+      -webkit-font-smoothing: antialiased;
+      position: relative;
+    }}
+    .grain {{
+      position: absolute;
+      inset: 0;
+      background-image: {GRAIN_SVG_URI};
+      opacity: {theme['grain_opacity']};
+      pointer-events: none;
+      z-index: 1;
+    }}
+    .eyebrow {{
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 22px;
+      border-radius: 999px;
+      background: {theme['eyebrow_bg']};
+      border: 1.5px solid {theme['eyebrow_border']};
+      color: {theme['eyebrow_ink']};
+      font-size: 21px;
+      font-weight: 580;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      line-height: 1;
+    }}
+    .eyebrow-dot {{
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #F8654B;
+      flex-shrink: 0;
+    }}
+    """
+
+
+def render_html_to_png(
+    chrome_bin: str, html_content: str, width: int, height: int, out_png: Path, tmp_dir: Path
+) -> None:
+    html_file = tmp_dir / f"{out_png.stem}.html"
+    raw_png = tmp_dir / f"{out_png.stem}_raw.png"
+    html_file.write_text(html_content, encoding="utf-8")
+
+    cmd = [
+        chrome_bin,
+        "--headless=new",
+        "--disable-gpu",
+        "--no-sandbox",
+        "--hide-scrollbars",
+        "--force-device-scale-factor=1",
+        f"--window-size={width},{height}",
+        f"--screenshot={raw_png}",
+        html_file.resolve().as_uri(),
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0 or not raw_png.exists():
+        raise RuntimeError(
+            f"Chrome rendering failed for {out_png.name}:\n{res.stderr}"
+        )
+
+    # Convert to 24-bit RGB (no alpha) at exact target dimensions for Google Play
+    im = Image.open(raw_png).convert("RGB")
+    if im.size != (width, height):
+        im = im.crop((0, 0, width, height))
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    im.save(out_png, "PNG", optimize=True)
+
+
+def build_phone_hero_html(
+    hero_cfg: dict[str, Any],
+    icon_uri: str,
+    primary_uri: str,
+    secondary_uri: str,
+) -> str:
+    theme = THEMES[hero_cfg.get("theme", "dark")]
+    css = base_css(theme, 2160, 1920)
+    return f"""<!doctype html>
+<html>
+<head><meta charset="utf-8"><style>
+{css}
+.canvas {{
+  position: relative;
+  width: 2160px;
+  height: 1920px;
+  z-index: 2;
+}}
+/* Subtle architectural grid accent */
+.grid-lines {{
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(239, 235, 228, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(239, 235, 228, 0.04) 1px, transparent 1px);
+  background-size: 120px 120px;
+  mask-image: radial-gradient(circle at 50% 45%, black 30%, transparent 82%);
+  pointer-events: none;
+}}
+.left-copy {{
+  position: absolute;
+  left: 88px;
+  top: 112px;
+  width: 904px;
+}}
+.brand-row {{
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 44px;
+}}
+.app-icon {{
+  width: 92px;
+  height: 92px;
+  border-radius: 22px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+}}
+.left-headline {{
+  font-size: 92px;
+  font-weight: 430;
+  line-height: 1.03;
+  letter-spacing: -0.03em;
+  color: {theme['ink']};
+  margin-bottom: 30px;
+}}
+.left-headline em {{
+  font-style: normal;
+  color: #FF8770;
+}}
+.left-subtitle {{
+  font-size: 33px;
+  font-weight: 360;
+  line-height: 1.38;
+  color: {theme['ink_sub']};
+  max-width: 820px;
+  margin-bottom: 34px;
+}}
+.hero-pills {{
+  display: flex;
+  gap: 14px;
+}}
+.pill {{
+  padding: 12px 24px;
+  border-radius: 999px;
+  background: rgba(239, 235, 228, 0.08);
+  border: 1.5px solid rgba(239, 235, 228, 0.20);
+  color: #EFEBE4;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}}
+.right-copy {{
+  position: absolute;
+  left: 1168px;
+  top: 124px;
+  width: 840px;
+}}
+.right-headline {{
+  font-size: 76px;
+  font-weight: 420;
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+  color: {theme['ink']};
+  margin-top: 28px;
+  margin-bottom: 24px;
+}}
+.right-subtitle {{
+  font-size: 33px;
+  font-weight: 360;
+  line-height: 1.38;
+  color: {theme['ink_sub']};
+}}
+/* Secondary e-ink tablet peeking underneath on the right */
+.device-secondary {{
+  position: absolute;
+  left: 1190px;
+  top: 1220px;
+  width: 1160px;
+  padding: 22px;
+  border-radius: 40px;
+  background: #1B1917;
+  border: 2px solid rgba(239, 235, 228, 0.14);
+  box-shadow: {theme['bezel_shadow']};
+  transform: rotate(4.5deg);
+}}
+.device-secondary img {{
+  display: block;
+  width: 100%;
+  border-radius: 22px;
+}}
+/* Primary angled TRMNL e-ink display spanning seamlessly across slide 1 -> slide 2 */
+.device-primary {{
+  position: absolute;
+  left: 140px;
+  top: 820px;
+  width: 1760px;
+  padding: 28px;
+  border-radius: 48px;
+  background: linear-gradient(145deg, #2E2A26 0%, #191715 100%);
+  border: 2px solid rgba(239, 235, 228, 0.18);
+  box-shadow: 0 56px 120px rgba(0, 0, 0, 0.65), 0 18px 40px rgba(0, 0, 0, 0.45);
+  transform: rotate(-6.5deg);
+  z-index: 4;
+}}
+.device-primary-inner {{
+  background: #F6F4F0;
+  border-radius: 26px;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+}}
+.device-primary img {{
+  display: block;
+  width: 100%;
+}}
+</style></head>
+<body>
+  <div class="grain"></div>
+  <div class="canvas">
+    <div class="grid-lines"></div>
+    <div class="left-copy">
+      <div class="brand-row">
+        <img class="app-icon" src="{icon_uri}" alt="TRMNL Display icon" />
+        <div class="eyebrow"><span class="eyebrow-dot"></span>{html.escape(hero_cfg['eyebrow'])}</div>
+      </div>
+      <h1 class="left-headline">{html.escape(hero_cfg['headline'])}</h1>
+      <p class="left-subtitle">{html.escape(hero_cfg['subtitle'])}</p>
+      <div class="hero-pills">
+        {"".join(f'<div class="pill">{html.escape(p)}</div>' for p in hero_cfg.get('pills', ['TRMNL', 'BYOD', 'BYOS']))}
+      </div>
+    </div>
+
+    <div class="right-copy">
+      <div class="eyebrow"><span class="eyebrow-dot"></span>{html.escape(hero_cfg['right_eyebrow'])}</div>
+      <h2 class="right-headline">{html.escape(hero_cfg['right_headline'])}</h2>
+      <p class="right-subtitle">{html.escape(hero_cfg.get('right_subtitle', ''))}</p>
+    </div>
+
+    <div class="device-secondary">
+      <img src="{secondary_uri}" alt="TRMNL dashboard secondary" />
+    </div>
+
+    <div class="device-primary">
+      <div class="device-primary-inner">
+        <img src="{primary_uri}" alt="TRMNL dashboard primary" />
+      </div>
+    </div>
+  </div>
+</body>
+</html>
+"""
+
+
+def build_phone_slide_html(slide_cfg: dict[str, Any], screenshot_uri: str) -> str:
+    theme = THEMES[slide_cfg.get("theme", "paper")]
+    css = base_css(theme, 1080, 1920)
+    return f"""<!doctype html>
+<html>
+<head><meta charset="utf-8"><style>
+{css}
+.canvas {{
+  position: relative;
+  width: 1080px;
+  height: 1920px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 96px 76px 0 76px;
+  z-index: 2;
+}}
+.header {{
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 370px;
+  margin-bottom: 44px;
+}}
+.headline {{
+  font-size: 72px;
+  font-weight: 440;
+  line-height: 1.06;
+  letter-spacing: -0.028em;
+  color: {theme['ink']};
+  margin-top: 28px;
+  margin-bottom: 22px;
+  max-width: 920px;
+}}
+.subtitle {{
+  font-size: 31px;
+  font-weight: 380;
+  line-height: 1.36;
+  color: {theme['ink_sub']};
+  max-width: 820px;
+}}
+.phone-frame {{
+  width: 784px;
+  flex: 1;
+  background: linear-gradient(180deg, #2A2622 0%, #181614 100%);
+  border-radius: 68px 68px 0 0;
+  padding: 22px 22px 0 22px;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  border-bottom: none;
+  box-shadow: {theme['bezel_shadow']};
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}}
+.phone-screen {{
+  width: 100%;
+  flex: 1;
+  border-radius: 48px 48px 0 0;
+  overflow: hidden;
+  background: #FFFFFF;
+}}
+.phone-screen img {{
+  display: block;
+  width: 100%;
+  height: auto;
+}}
+</style></head>
+<body>
+  <div class="grain"></div>
+  <div class="canvas">
+    <div class="header">
+      <div class="eyebrow"><span class="eyebrow-dot"></span>{html.escape(slide_cfg['eyebrow'])}</div>
+      <h1 class="headline">{html.escape(slide_cfg['headline'])}</h1>
+      <p class="subtitle">{html.escape(slide_cfg['subtitle'])}</p>
+    </div>
+    <div class="phone-frame">
+      <div class="phone-screen">
+        <img src="{screenshot_uri}" alt="{html.escape(slide_cfg['headline'])}" />
+      </div>
+    </div>
+  </div>
+</body>
+</html>
+"""
+
+
+def build_tablet_slide_html(
+    slide_cfg: dict[str, Any], screenshot_uri: str, icon_uri: str, show_icon: bool
+) -> str:
+    theme = THEMES[slide_cfg.get("theme", "dark")]
+    css = base_css(theme, 1920, 1200)
+    icon_html = (
+        f'<img class="app-icon" src="{icon_uri}" alt="TRMNL icon" />'
+        if show_icon
+        else ""
+    )
+    return f"""<!doctype html>
+<html>
+<head><meta charset="utf-8"><style>
+{css}
+.canvas {{
+  position: relative;
+  width: 1920px;
+  height: 1200px;
+  display: flex;
+  align-items: center;
+  gap: 72px;
+  padding: 84px 88px;
+  z-index: 2;
+}}
+.copy-col {{
+  width: 640px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}}
+.brand-row {{
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 34px;
+}}
+.app-icon {{
+  width: 74px;
+  height: 74px;
+  border-radius: 18px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32);
+}}
+.eyebrow {{
+  font-size: 19px;
+  padding: 9px 18px;
+}}
+.headline {{
+  font-size: 68px;
+  font-weight: 430;
+  line-height: 1.06;
+  letter-spacing: -0.028em;
+  color: {theme['ink']};
+  margin-bottom: 26px;
+}}
+.subtitle {{
+  font-size: 28px;
+  font-weight: 380;
+  line-height: 1.42;
+  color: {theme['ink_sub']};
+}}
+.divider {{
+  width: 72px;
+  height: 4px;
+  border-radius: 2px;
+  background: #F8654B;
+  margin-top: 40px;
+}}
+.device-col {{
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}}
+.tablet-frame {{
+  width: 100%;
+  padding: 22px;
+  border-radius: 38px;
+  background: linear-gradient(145deg, #2D2925 0%, #181614 100%);
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  box-shadow: {theme['bezel_shadow']};
+}}
+.tablet-screen {{
+  width: 100%;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #FFFFFF;
+}}
+.tablet-screen img {{
+  display: block;
+  width: 100%;
+  height: auto;
+}}
+</style></head>
+<body>
+  <div class="grain"></div>
+  <div class="canvas">
+    <div class="copy-col">
+      <div class="brand-row">
+        {icon_html}
+        <div class="eyebrow"><span class="eyebrow-dot"></span>{html.escape(slide_cfg['eyebrow'])}</div>
+      </div>
+      <h1 class="headline">{html.escape(slide_cfg['headline'])}</h1>
+      <p class="subtitle">{html.escape(slide_cfg['subtitle'])}</p>
+      <div class="divider"></div>
+    </div>
+    <div class="device-col">
+      <div class="tablet-frame">
+        <div class="tablet-screen">
+          <img src="{screenshot_uri}" alt="{html.escape(slide_cfg['headline'])}" />
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
+"""
+
+
+def build_feature_graphic_html(
+    fg_cfg: dict[str, Any], icon_uri: str, screenshot_uri: str
+) -> str:
+    theme = THEMES["dark"]
+    css = base_css(theme, 1024, 500)
+    pills_html = "".join(
+        f'<span class="fg-pill">{html.escape(p)}</span>'
+        for p in fg_cfg.get("pills", [])
+    )
+    return f"""<!doctype html>
+<html>
+<head><meta charset="utf-8"><style>
+{css}
+.canvas {{
+  position: relative;
+  width: 1024px;
+  height: 500px;
+  z-index: 2;
+  overflow: hidden;
+}}
+.left {{
+  position: absolute;
+  left: 52px;
+  top: 56px;
+  width: 470px;
+}}
+.brand {{
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 22px;
+}}
+.app-icon {{
+  width: 64px;
+  height: 64px;
+  border-radius: 15px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}}
+.eyebrow {{
+  font-size: 13px;
+  padding: 6px 14px;
+  gap: 7px;
+}}
+.eyebrow-dot {{
+  width: 6px;
+  height: 6px;
+}}
+.title {{
+  font-size: 56px;
+  font-weight: 460;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  color: {theme['ink']};
+  margin-bottom: 14px;
+}}
+.subtitle {{
+  font-size: 21px;
+  font-weight: 360;
+  line-height: 1.38;
+  color: {theme['ink_sub']};
+  margin-bottom: 26px;
+}}
+.pills {{
+  display: flex;
+  gap: 10px;
+}}
+.fg-pill {{
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(239, 235, 228, 0.08);
+  border: 1px solid rgba(239, 235, 228, 0.18);
+  color: #EFEBE4;
+  font-size: 14px;
+  font-weight: 520;
+  letter-spacing: 0.06em;
+}}
+.device {{
+  position: absolute;
+  left: 538px;
+  top: 54px;
+  width: 556px;
+  padding: 13px;
+  border-radius: 24px;
+  background: linear-gradient(145deg, #2E2A26 0%, #191715 100%);
+  border: 1.5px solid rgba(239, 235, 228, 0.18);
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.58);
+  transform: rotate(-4.5deg);
+}}
+.device img {{
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+}}
+</style></head>
+<body>
+  <div class="grain"></div>
+  <div class="canvas">
+    <div class="left">
+      <div class="brand">
+        <img class="app-icon" src="{icon_uri}" alt="TRMNL icon" />
+        <div class="eyebrow"><span class="eyebrow-dot"></span>{html.escape(fg_cfg['eyebrow'])}</div>
+      </div>
+      <h1 class="title">{html.escape(fg_cfg['title'])}</h1>
+      <p class="subtitle">{html.escape(fg_cfg['subtitle'])}</p>
+      <div class="pills">{pills_html}</div>
+    </div>
+    <div class="device">
+      <img src="{screenshot_uri}" alt="TRMNL ePaper display" />
+    </div>
+  </div>
+</body>
+</html>
+"""
+
+
+def build_preview_grid(
+    phone_files: list[Path],
+    tablet_files: list[Path],
+    feature_graphic: Path,
+    out_path: Path,
+) -> None:
+    """Create a visual contact sheet mimicking Google Play's layout."""
+    pad = 32
+    gap = 18
+
+    # Row 1: 6 phone slides (scaled to 220x391)
+    p_w, p_h = 220, 391
+    row1_w = len(phone_files) * p_w + (len(phone_files) - 1) * gap
+
+    # Row 2: 5 tablet slides (scaled to 268x168)
+    t_w, t_h = 268, 168
+    row2_w = len(tablet_files) * t_w + (len(tablet_files) - 1) * gap
+
+    # Row 3: Feature graphic (scaled to 614x300)
+    fg_w, fg_h = 614, 300
+
+    total_w = max(row1_w, row2_w, fg_w) + pad * 2
+    total_h = pad + 34 + p_h + 44 + 34 + t_h + 44 + 34 + fg_h + pad
+
+    sheet = Image.new("RGB", (total_w, total_h), (255, 255, 255))
+    draw = ImageDraw.Draw(sheet)
+
+    y = pad
+    draw.text((pad, y), "PHONE GALLERY (1080x1920) - Slides 1 & 2 form panoramic hero", fill=(34, 32, 30))
+    y += 34
+    for i, pf in enumerate(phone_files):
+        im = Image.open(pf).resize((p_w, p_h), Image.Resampling.LANCZOS)
+        sheet.paste(im, (pad + i * (p_w + gap), y))
+    y += p_h + 44
+
+    draw.text((pad, y), "10-INCH TABLET GALLERY (1920x1200)", fill=(34, 32, 30))
+    y += 34
+    for i, tf in enumerate(tablet_files):
+        im = Image.open(tf).resize((t_w, t_h), Image.Resampling.LANCZOS)
+        sheet.paste(im, (pad + i * (t_w + gap), y))
+    y += t_h + 44
+
+    draw.text((pad, y), "FEATURE GRAPHIC (1024x500)", fill=(34, 32, 30))
+    y += 34
+    fg_im = Image.open(feature_graphic).resize((fg_w, fg_h), Image.Resampling.LANCZOS)
+    sheet.paste(fg_im, (pad, y))
+
+    sheet.save(out_path, "PNG", optimize=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Generate Google Play Store screenshots & feature graphic for TRMNL Display."
+    )
+    parser.add_argument(
+        "--config",
+        default="scripts/play-store/config.v2.13.0.json",
+        help="Path to JSON asset config file (relative to repo root or absolute).",
+    )
+    args = parser.parse_args()
+
+    config_path = resolve_path(args.config)
+    if not config_path.exists():
+        sys.exit(f"Config file not found: {config_path}")
+    if not FONT_PATH.exists():
+        sys.exit(f"TRMNL Sans font not found at {FONT_PATH}")
+
+    cfg = json.loads(config_path.read_text(encoding="utf-8"))
+    chrome_bin = find_chrome()
+    out_dir = resolve_path(cfg["output_dir"])
+    phone_dir = out_dir / "phone"
+    tablet_dir = out_dir / "tablet-10inch"
+    phone_dir.mkdir(parents=True, exist_ok=True)
+    tablet_dir.mkdir(parents=True, exist_ok=True)
+
+    icon_uri = resolve_path(cfg["app_icon"]).as_uri()
+    crop_cfg = cfg["crop"]
+
+    print(f"Using Chrome: {chrome_bin}")
+    print(f"Generating Play Store assets for {cfg['version']} -> {out_dir}")
+
+    with tempfile.TemporaryDirectory(prefix="trmnl_play_store_") as tmp:
+        tmp_dir = Path(tmp)
+        cropped_cache: dict[tuple[str, str], str] = {}
+
+        def get_screenshot_uri(slot: str, crop_mode: str) -> str:
+            key = (slot, crop_mode)
+            if key in cropped_cache:
+                return cropped_cache[key]
+            src = resolve_path(cfg["screenshots"][slot])
+            if not src.exists():
+                raise FileNotFoundError(f"Missing screenshot for slot '{slot}': {src}")
+            c = crop_cfg[crop_mode]
+            dst = tmp_dir / f"{slot}_{crop_mode}.png"
+            crop_screenshot(src, dst, c["top"], c["bottom"])
+            uri = dst.resolve().as_uri()
+            cropped_cache[key] = uri
+            return uri
+
+        # 1. Phone Panoramic Hero (2160x1920 -> sliced into 01_hero_left & 02_hero_right)
+        hero_cfg = cfg["phone_hero"]
+        hero_html = build_phone_hero_html(
+            hero_cfg,
+            icon_uri,
+            get_screenshot_uri(hero_cfg["primary_slot"], "tablet_fullscreen"),
+            get_screenshot_uri(hero_cfg["secondary_slot"], "tablet_fullscreen"),
+        )
+        pano_png = tmp_dir / "phone_hero_pano.png"
+        render_html_to_png(chrome_bin, hero_html, 2160, 1920, pano_png, tmp_dir)
+        pano_im = Image.open(pano_png).convert("RGB")
+        hero_left = phone_dir / "01_hero_left.png"
+        hero_right = phone_dir / "02_hero_right.png"
+        pano_im.crop((0, 0, 1080, 1920)).save(hero_left, "PNG", optimize=True)
+        pano_im.crop((1080, 0, 2160, 1920)).save(hero_right, "PNG", optimize=True)
+        print(f"  ✓ {hero_left.relative_to(REPO_ROOT)}")
+        print(f"  ✓ {hero_right.relative_to(REPO_ROOT)}")
+
+        phone_files = [hero_left, hero_right]
+
+        # 2. Phone Slides 3..N
+        for slide in cfg["phone_slides"]:
+            slide_html = build_phone_slide_html(
+                slide, get_screenshot_uri(slide["slot"], "phone")
+            )
+            out_png = phone_dir / slide["filename"]
+            render_html_to_png(chrome_bin, slide_html, 1080, 1920, out_png, tmp_dir)
+            phone_files.append(out_png)
+            print(f"  ✓ {out_png.relative_to(REPO_ROOT)}")
+
+        # 3. 10-Inch Tablet Slides
+        tablet_files: list[Path] = []
+        for idx, slide in enumerate(cfg["tablet_slides"]):
+            crop_mode = slide.get("crop_mode", "tablet")
+            slide_html = build_tablet_slide_html(
+                slide,
+                get_screenshot_uri(slide["slot"], crop_mode),
+                icon_uri,
+                show_icon=(idx == 0),
+            )
+            out_png = tablet_dir / slide["filename"]
+            render_html_to_png(chrome_bin, slide_html, 1920, 1200, out_png, tmp_dir)
+            tablet_files.append(out_png)
+            print(f"  ✓ {out_png.relative_to(REPO_ROOT)}")
+
+        # 4. Feature Graphic (1024x500)
+        fg_cfg = cfg["feature_graphic"]
+        fg_html = build_feature_graphic_html(
+            fg_cfg,
+            icon_uri,
+            get_screenshot_uri(fg_cfg["slot"], "tablet_fullscreen"),
+        )
+        fg_png = out_dir / "feature-graphic.png"
+        render_html_to_png(chrome_bin, fg_html, 1024, 500, fg_png, tmp_dir)
+        print(f"  ✓ {fg_png.relative_to(REPO_ROOT)}")
+
+        # 5. Preview Contact Sheet
+        preview_png = out_dir / "preview-grid.png"
+        build_preview_grid(phone_files, tablet_files, fg_png, preview_png)
+        print(f"  ✓ {preview_png.relative_to(REPO_ROOT)}")
+
+    print("\nDone! Inspect preview-grid.png to review all assets.")
+
+
+if __name__ == "__main__":
+    main()
