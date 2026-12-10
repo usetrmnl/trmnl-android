@@ -20,8 +20,10 @@ import ink.trmnl.android.di.AppScope
 import ink.trmnl.android.di.ApplicationContext
 import ink.trmnl.android.work.TrmnlImageRefreshWorker.Companion.PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE
 import ink.trmnl.android.work.TrmnlImageRefreshWorker.Companion.PARAM_REFRESH_WORK_TYPE
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.util.concurrent.TimeUnit
 
@@ -69,11 +71,20 @@ class TrmnlWorkScheduler(
      * - Adds 60 seconds buffer time to the interval before scheduling
      * - Converts the interval to minutes with a minimum of 15 minutes (WorkManager requirement)
      * - Requires a valid token to be set, otherwise scheduling is skipped
-     * - Updates existing scheduled work if already present
+     * - Updates existing scheduled work in place via [ExistingPeriodicWorkPolicy.UPDATE]
      * - For BYOS devices: Advances through the playlist automatically (playlist cycling)
+     * - For BYOD devices: Advances when configured as master device, or mirrors when slave
      * - For TRMNL devices: Mirrors the current display from the official TRMNL device
      * - Requires network connectivity
      * - Uses exponential backoff for retries
+     *
+     * ### Transitioning from `< 15m` to `>= 15m`
+     * Because [ExistingPeriodicWorkPolicy.UPDATE] preserves the existing periodic job's
+     * `lastEnqueueTime` instead of resetting the schedule anchor to `now`, updating the interval
+     * from a sub-15-minute foreground refresh (executed via a one-time worker) to a `>= 15m`
+     * interval causes the first WorkManager run to fire at `lastEnqueueTime + newInterval`
+     * (which may be sooner than the full `newInterval`). All subsequent periodic runs then follow
+     * the full `newInterval` cadence.
      *
      * @param intervalSeconds The desired refresh interval in seconds (will be adjusted)
      */
@@ -114,19 +125,7 @@ class TrmnlWorkScheduler(
         // - TRMNL devices always mirror the official TRMNL device (stay on current screen)
         // See https://github.com/usetrmnl/trmnl-android/issues/190
         val deviceConfig = trmnlDeviceConfigDataStore.getDeviceConfigSync()
-        val shouldAdvancePlaylist =
-            when (deviceConfig?.type) {
-                ink.trmnl.android.model.TrmnlDeviceType.BYOS -> true
-
-                // Always auto-advance
-                ink.trmnl.android.model.TrmnlDeviceType.BYOD -> deviceConfig.isMasterDevice ?: true
-
-                // Default to master if not set
-                ink.trmnl.android.model.TrmnlDeviceType.TRMNL -> false
-
-                // Always mirror
-                null -> false
-            }
+        val shouldAdvancePlaylist = trmnlDeviceConfigDataStore.shouldAdvancePlaylistSync()
 
         Timber.d(
             "Device type: ${deviceConfig?.type}, isMasterDevice: ${deviceConfig?.isMasterDevice}, shouldAdvancePlaylist: $shouldAdvancePlaylist",
@@ -176,16 +175,24 @@ class TrmnlWorkScheduler(
      * This method:
      * - Executes immediately (subject to network constraints)
      * - Requires a valid token to be set, otherwise work is skipped
-     * - Replaces any existing one-time work request
+     * - Uses [ExistingWorkPolicy.REPLACE] for manual refreshes ([RefreshWorkType.ONE_TIME]) and
+     *   [ExistingWorkPolicy.KEEP] for scheduled refreshes ([RefreshWorkType.PERIODIC]) to avoid
+     *   cancelling in-flight fetches or rate-limit backoff retries
      * - Requires network connectivity
      * - Uses exponential backoff for retries
      *
      * @param loadNextPlaylistImage If true, advances to next playlist item using /api/display endpoint.
      *                              If false, reloads current screen using /api/current_screen endpoint.
      *                              Defaults to false.
+     * @param refreshWorkType Type of refresh work for logging and work policy (defaults to [RefreshWorkType.ONE_TIME]).
      */
-    fun startOneTimeImageRefreshWork(loadNextPlaylistImage: Boolean = false) {
-        Timber.d("Starting one-time image refresh work with loadNextPlaylistImage: $loadNextPlaylistImage")
+    fun startOneTimeImageRefreshWork(
+        loadNextPlaylistImage: Boolean = false,
+        refreshWorkType: RefreshWorkType = RefreshWorkType.ONE_TIME,
+    ) {
+        Timber.d(
+            "Starting one-time image refresh work: loadNextPlaylistImage=$loadNextPlaylistImage, refreshWorkType=$refreshWorkType",
+        )
 
         if (trmnlDeviceConfigDataStore.hasTokenSync().not()) {
             Timber.w("Token not set, skipping one-time image refresh work")
@@ -209,23 +216,77 @@ class TrmnlWorkScheduler(
                     TimeUnit.MILLISECONDS,
                 ).setInputData(
                     workDataOf(
-                        PARAM_REFRESH_WORK_TYPE to RefreshWorkType.ONE_TIME.name,
+                        PARAM_REFRESH_WORK_TYPE to refreshWorkType.name,
                         PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE to loadNextPlaylistImage,
                     ),
                 ).addTag(IMAGE_REFRESH_ONETIME_WORK_TAG)
                 .build()
 
+        // Use KEEP for scheduled periodic requests to avoid cancelling slow in-flight fetches
+        // or aborting exponential backoff retries when rate-limited.
+        // Use REPLACE for user-initiated one-time manual refreshes.
+        val existingWorkPolicy =
+            if (refreshWorkType == RefreshWorkType.PERIODIC) {
+                ExistingWorkPolicy.KEEP
+            } else {
+                ExistingWorkPolicy.REPLACE
+            }
+
         WorkManager
             .getInstance(context)
             .enqueueUniqueWork(
                 uniqueWorkName = IMAGE_REFRESH_ONETIME_WORK_NAME,
-                existingWorkPolicy = ExistingWorkPolicy.REPLACE,
+                existingWorkPolicy = existingWorkPolicy,
                 request = workRequest,
             )
     }
 
     /**
+     * Triggers a scheduled periodic image refresh immediately as a unique one-time request.
+     * Used by [Sub15MinRefreshTicker] when the configured refresh interval is under 15 minutes
+     * and the display screen is active, ensuring playlist auto-advance rules are respected and
+     * the refresh is logged as [RefreshWorkType.PERIODIC].
+     *
+     * Runs blocking DataStore/WorkManager lookups on [Dispatchers.IO] to avoid blocking the UI thread.
+     */
+    suspend fun triggerScheduledRefresh() =
+        withContext(Dispatchers.IO) {
+            val shouldAdvance = trmnlDeviceConfigDataStore.shouldAdvancePlaylistSync()
+            Timber.i("triggerScheduledRefresh: shouldAdvancePlaylist=$shouldAdvance, enqueueing periodic one-time worker")
+            startOneTimeImageRefreshWork(
+                loadNextPlaylistImage = shouldAdvance,
+                refreshWorkType = RefreshWorkType.PERIODIC,
+            )
+        }
+
+    /**
+     * Checks on [Dispatchers.IO] whether either the periodic or one-time image refresh worker
+     * is currently [WorkInfo.State.RUNNING].
+     * Used to coordinate between [Sub15MinRefreshTicker] and background [WorkManager] jobs
+     * without blocking the UI thread.
+     */
+    suspend fun isImageRefreshWorkRunning(): Boolean =
+        withContext(Dispatchers.IO) {
+            val workManager = WorkManager.getInstance(context)
+            val periodicRunning =
+                workManager
+                    .getWorkInfosForUniqueWork(IMAGE_REFRESH_PERIODIC_WORK_NAME)
+                    .get()
+                    .any { it.state == WorkInfo.State.RUNNING }
+            val oneTimeRunning =
+                workManager
+                    .getWorkInfosForUniqueWork(IMAGE_REFRESH_ONETIME_WORK_NAME)
+                    .get()
+                    .any { it.state == WorkInfo.State.RUNNING }
+            periodicRunning || oneTimeRunning
+        }
+
+    /**
      * Cancel the scheduled periodic image refresh work.
+     *
+     * Cancelling periodic work also deactivates [Sub15MinRefreshTicker] on the mirror display
+     * screen and clears the active display schedule shown in Settings (via
+     * [isImageRefreshWorkScheduled]).
      *
      * Note: This only cancels periodic work, not one-time work requests.
      */
