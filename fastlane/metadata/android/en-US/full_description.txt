@@ -1,17 +1,28 @@
-TRMNL serves as a digital display for TRMNL e-ink devices and BYOS installations. The app connects to the TRMNL or BYOS API, fetches display data, and shows it on Android devices. It can function both as a mirror for existing TRMNL devices or as a standalone TRMNL display connected directly to BYOS servers.
+Turn any Android phone, tablet, or e-ink device into a calm, distraction-free TRMNL ePaper display. Mirror an existing TRMNL device or run standalone connected to TRMNL (BYOD) or your own self-hosted BYOS server.
+
+Before You Install (Requirements):
+This app requires a valid TRMNL Device API Key or Device ID (MAC address). You can get one through any of the following:
+• An official TRMNL device with the Developer Edition add-on
+• A TRMNL BYOD (Bring Your Own Device) license
+• A self-hosted BYOS (Bring Your Own Server) installation
 
 Key Features:
-• Token-based authentication with TRMNL/BYOS API
-• Automatic periodic image refresh from the server
-• Adaptive refresh rate based on server response config
-• Manual refresh capabilities and option to load next playlist image
-• Support for custom server URLs for BYOS installations
-• Refresh history logging for tracking & validation
-• Support for standard TRMNL, BYOD (Bring Your Own Device), and BYOS (Bring Your Own Server) configurations
+• TRMNL, BYOD & BYOS support — mirror an existing screen or connect to a custom server URL
+• Adaptive automatic refresh — OS-optimized WorkManager scheduling that respects your server's refresh interval and conserves battery
+• Display Controls — manually reload, advance to the next playlist image, or save the current screen
+• Device model selection — configure display specs for your screen or e-ink tablet
+• Refresh history & HTTP response inspector — track every sync, refresh rate, and API response for easy troubleshooting
+• Works without Google Play Services — ideal for Android e-ink tablets and dedicated wall/desk displays
+• Open-source (MIT license), free, and completely ad-free
 
-The app requires a valid access token or device MAC address to connect to TRMNL services. You can obtain this through:
-• Owning a TRMNL device with the developer edition add-on
-• Purchasing the BYOD product
-• Having a self-serve installation of TRMNL service using BYOS
+Perfect For:
+✓ TRMNL device owners who want a companion or secondary display
+✓ Giving an older Android tablet or e-ink reader a second life as a desk or wall dashboard
+✓ BYOD (Bring Your Own Device) and self-hosted BYOS enthusiasts
+✓ Developers building and testing TRMNL plugins
 
-The app works without Google Play Services and is suitable for e-ink tablets and other Android devices running Android 9.0 (API 28) or higher.
+Notes & Support:
+• Requires Android 9.0 (API 28) or higher.
+• On some e-ink tablets with strict battery optimization, configure "keep screen on" in your device's system settings for always-on use.
+• Learn more at https://trmnl.com
+• Source code, docs, and issue tracker: https://github.com/usetrmnl/trmnl-android
