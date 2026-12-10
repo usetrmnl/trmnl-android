@@ -90,7 +90,7 @@ app/src/main/java/ink/trmnl/android/
 ### Key Architectural Patterns
 - **UI Framework:** Jetpack Compose with Circuit (Slack's UDF architecture)
 - **DI:** Metro (dev.zacsweers.metro) for compile-time code generation
-- **Background Work:** WorkManager (15 min minimum interval)
+- **Background & Foreground Refresh:** Hybrid architecture — WorkManager (15 min minimum interval + 60s buffer) for background and `>= 15m` scheduling, plus `Sub15MinRefreshTicker` (lifecycle-scoped to `RESUMED`) for exact `< 15m` active-screen refreshes
 - **Networking:** Retrofit + OkHttp + Moshi for JSON parsing
 - **Data Storage:** DataStore (preferences) for settings/tokens
 - **Image Loading:** Coil 3.x with OkHttp integration
@@ -103,6 +103,7 @@ app/src/main/java/ink/trmnl/android/
 - `DisplayRefreshLogScreen` - Refresh history/logs
 - `TrmnlImageRefreshWorker` - Background image refresh job
 - `TrmnlWorkScheduler` - Manages WorkManager scheduling
+- `Sub15MinRefreshTicker` - Lifecycle-scoped foreground ticker for sub-15-minute active display refreshes
 
 ## CI/CD Workflows
 
@@ -149,8 +150,8 @@ All workflows are in `.github/workflows/`:
 - Release builds: Require production keystore in CI/CD secrets
 - Local release builds will fail without `secret.properties` file
 
-### Issue: WorkManager Minimum 15 Minute Interval
-**Solution:** Android OS limitation, not a bug. WorkManager enforces a 15-min minimum between periodic jobs for battery optimization, and the app adds a 60-second scheduling buffer before enqueueing periodic work.
+### Issue: WorkManager Minimum 15 Minute Interval (Background)
+**Solution:** Android OS limitation, not a bug. WorkManager enforces a 15-min minimum between background periodic jobs for battery optimization (plus a 60-second scheduling buffer). For `< 15m` intervals while the display screen is active (`RESUMED`), `Sub15MinRefreshTicker` handles exact-interval refreshes and resume catch-up; when backgrounded or screen-off, WorkManager's 15-min floor applies.
 
 ## Version Management
 

@@ -21,6 +21,15 @@ data class NextImageRefreshDisplayInfo(
     val nextRefreshTimeMillis: Long,
 )
 
+/**
+ * Returns `true` when periodic work is in an active/scheduled state
+ * ([WorkInfo.State.ENQUEUED], [WorkInfo.State.RUNNING], or [WorkInfo.State.BLOCKED]).
+ */
+fun WorkInfo.State?.isScheduledActive(): Boolean =
+    this == WorkInfo.State.ENQUEUED ||
+        this == WorkInfo.State.RUNNING ||
+        this == WorkInfo.State.BLOCKED
+
 fun WorkInfo.State?.toDisplayString(): String =
     when (this) {
         WorkInfo.State.ENQUEUED -> "Scheduled"
@@ -56,7 +65,16 @@ fun WorkInfo.State?.toIcon(): ImageVector =
         null -> Icons.Default.Refresh
     }
 
-fun WorkInfo?.nextRunTime(): NextImageRefreshDisplayInfo? {
+/**
+ * Maps a [WorkInfo] into display-ready countdown and next-schedule details.
+ *
+ * Positive durations under 1 second (`< 1000ms`) and elapsed times format as `"any moment now"`,
+ * while longer durations format with singular/plural seconds, minutes, or hours.
+ *
+ * @param nowEpochMilli Reference epoch timestamp in milliseconds used to compute remaining time
+ *                      (defaults to current wall-clock time; injectable for deterministic testing).
+ */
+fun WorkInfo?.nextRunTime(nowEpochMilli: Long = Instant.now().toEpochMilli()): NextImageRefreshDisplayInfo? {
     if (this == null) {
         return null
     }
@@ -68,13 +86,27 @@ fun WorkInfo?.nextRunTime(): NextImageRefreshDisplayInfo? {
             .atZone(ZoneId.systemDefault())
             .format(formatter)
 
-    val timeUntil = nextScheduleTimeMillis - Instant.now().toEpochMilli()
+    val timeUntil = nextScheduleTimeMillis - nowEpochMilli
     val timeUntilText =
         when {
-            timeUntil <= 0 -> "any moment now"
-            timeUntil < 60000 -> "in ${timeUntil / 1000} seconds"
-            timeUntil < 3600000 -> "in ${timeUntil / 60000} minutes"
-            else -> "in ${timeUntil / 3600000} hours"
+            timeUntil < 1000 -> {
+                "any moment now"
+            }
+
+            timeUntil < 60000 -> {
+                val seconds = timeUntil / 1000
+                "in $seconds ${if (seconds == 1L) "second" else "seconds"}"
+            }
+
+            timeUntil < 3600000 -> {
+                val minutes = timeUntil / 60000
+                "in $minutes ${if (minutes == 1L) "minute" else "minutes"}"
+            }
+
+            else -> {
+                val hours = timeUntil / 3600000
+                "in $hours ${if (hours == 1L) "hour" else "hours"}"
+            }
         }
     return NextImageRefreshDisplayInfo(
         workerState = state,
