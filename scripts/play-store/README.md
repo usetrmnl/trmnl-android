@@ -44,8 +44,8 @@ Save raw device screenshots under `project-resources/screenshots/` using the rep
 |---|---|---|---|
 | `tablet_dashboard_primary` | Tablet, landscape (full-screen) | Primary TRMNL ePaper dashboard (multi-widget screen) | Phone Hero (Slides 1–2), Tablet Slide 1, Feature Graphic, README Banner |
 | `tablet_dashboard_secondary` | Tablet, landscape (full-screen) | Second TRMNL ePaper dashboard (different plugin layout) | Phone Hero (Slide 2 layer), Tablet Slide 2, README Banner |
-| `phone_config_byos` | Phone, portrait | Settings → Display Configuration (`BYOS` or `TRMNL` tab) | Phone Slide 3 |
-| `phone_display_controls` | Phone, portrait | Display screen with **Display Controls** overlay sheet open | Phone Slide 4, README Banner |
+| `phone_config_byos` | Phone, portrait | Settings → Display Configuration (`BYOS` or `TRMNL` tab) | Phone Slide 3, README Banner |
+| `phone_display_controls` | Phone, portrait | Display screen with **Display Controls** overlay sheet open | Phone Slide 4 |
 | `phone_refresh_schedule` | Phone, portrait | Settings → Display Configuration scrolled to **Refresh Schedule** card | Phone Slide 5 |
 | `phone_refresh_logs` | Phone, portrait | **Display Refresh Logs** screen with 3+ successful entries | Phone Slide 6 |
 | `tablet_config_byos` | Tablet, landscape | Settings → Display Configuration | Tablet Slide 3 |

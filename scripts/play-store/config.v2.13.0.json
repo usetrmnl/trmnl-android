@@ -128,6 +128,6 @@
     "pills": ["TRMNL", "BYOD", "BYOS", "EPAPER"],
     "primary_slot": "tablet_dashboard_primary",
     "secondary_slot": "tablet_dashboard_secondary",
-    "phone_slot": "phone_display_controls"
+    "phone_slot": "phone_config_byos"
   }
 }
