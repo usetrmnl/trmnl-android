@@ -13,6 +13,7 @@ import ink.trmnl.android.data.TrmnlDisplayRepository
 import ink.trmnl.android.data.log.TrmnlRefreshLogManager
 import ink.trmnl.android.model.TrmnlDeviceConfig
 import ink.trmnl.android.model.TrmnlDeviceType
+import ink.trmnl.android.review.InAppReviewPreferences
 import ink.trmnl.android.util.HTTP_200
 import ink.trmnl.android.util.HTTP_429
 import ink.trmnl.android.util.HTTP_500
@@ -1043,5 +1044,72 @@ class TrmnlImageRefreshWorkerTest {
 
             assertThat(result).isInstanceOf(ListenableWorker.Result.Success::class.java)
             coVerify(exactly = 1) { displayRepository.getCurrentDisplayData(any()) }
+        }
+
+    @Test
+    fun `doWork records successful refresh in InAppReviewPreferences`() =
+        runTest {
+            val reviewPrefs = mockk<InAppReviewPreferences>(relaxed = true)
+            val successfulResponse =
+                TrmnlDisplayInfo(
+                    status = HTTP_200,
+                    trmnlDeviceType = TrmnlDeviceType.TRMNL,
+                    imageUrl = validImageUrl,
+                    imageFileName = "test-image.png",
+                    refreshIntervalSeconds = validRefreshRate,
+                )
+            coEvery { displayRepository.getCurrentDisplayData(any()) } returns successfulResponse
+
+            val workerWithReview =
+                TrmnlImageRefreshWorker
+                    .Factory(
+                        displayRepository = displayRepository,
+                        trmnlDeviceConfigDataStore = trmnlDeviceConfigDataStore,
+                        refreshLogManager = refreshLogManager,
+                        trmnlWorkScheduler = trmnlWorkScheduler,
+                        trmnlImageUpdateManager = trmnlImageUpdateManager,
+                        imageMetadataStore = imageMetadataStore,
+                        inAppReviewPreferences = reviewPrefs,
+                    ).create(context, workerParameters)
+
+            val result = workerWithReview.doWork()
+
+            assertThat(result).isInstanceOf(ListenableWorker.Result.Success::class.java)
+            coVerify(exactly = 1) { reviewPrefs.recordSuccessfulRefresh(any()) }
+        }
+
+    @Test
+    fun `doWork still succeeds when InAppReviewPreferences throws`() =
+        runTest {
+            val reviewPrefs =
+                mockk<InAppReviewPreferences> {
+                    coEvery { recordSuccessfulRefresh(any()) } throws RuntimeException("datastore write failed")
+                }
+            val successfulResponse =
+                TrmnlDisplayInfo(
+                    status = HTTP_200,
+                    trmnlDeviceType = TrmnlDeviceType.TRMNL,
+                    imageUrl = validImageUrl,
+                    imageFileName = "test-image.png",
+                    refreshIntervalSeconds = validRefreshRate,
+                )
+            coEvery { displayRepository.getCurrentDisplayData(any()) } returns successfulResponse
+
+            val workerWithReview =
+                TrmnlImageRefreshWorker(
+                    appContext = context,
+                    params = workerParameters,
+                    displayRepository = displayRepository,
+                    trmnlDeviceConfigDataStore = trmnlDeviceConfigDataStore,
+                    refreshLogManager = refreshLogManager,
+                    trmnlWorkScheduler = trmnlWorkScheduler,
+                    trmnlImageUpdateManager = trmnlImageUpdateManager,
+                    imageMetadataStore = imageMetadataStore,
+                    inAppReviewPreferences = reviewPrefs,
+                )
+
+            val result = workerWithReview.doWork()
+
+            assertThat(result).isInstanceOf(ListenableWorker.Result.Success::class.java)
         }
 }

@@ -6,7 +6,10 @@ import com.google.common.truth.Truth.assertThat
 import ink.trmnl.android.data.TrmnlDeviceConfigDataStore
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -112,5 +115,72 @@ class PlayInAppReviewManagerTest {
 
             assertThat(launched).isFalse()
             assertThat(prefs.getState().lastReviewPromptEpochMs).isEqualTo(0L)
+        }
+
+    @Test
+    fun `ignores concurrent in-flight review requests`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val prefs = createPreferences(this)
+            repeat(5) { prefs.recordSuccessfulRefresh(baseTimeMs) }
+            val gate = CompletableDeferred<Unit>()
+            var launchCount = 0
+
+            val manager =
+                PlayInAppReviewManager(
+                    reviewPreferences = prefs,
+                    deviceConfigDataStore = mockConfigStore(token = "valid-token"),
+                    eligibilityChecker = eligibilityChecker,
+                    reviewFlowLauncher = {
+                        launchCount++
+                        gate.await()
+                    },
+                    currentVersionCodeProvider = { 40 },
+                    clock = { eligibleTimeMs },
+                )
+
+            val firstCall = async { manager.requestReviewIfEligible(activity) }
+            val concurrentResult = manager.requestReviewIfEligible(activity)
+            gate.complete(Unit)
+            val firstResult = firstCall.await()
+
+            assertThat(concurrentResult).isFalse()
+            assertThat(firstResult).isTrue()
+            assertThat(launchCount).isEqualTo(1)
+        }
+
+    @Test(expected = CancellationException::class)
+    fun `rethrows CancellationException instead of swallowing it`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val prefs = createPreferences(this)
+            repeat(5) { prefs.recordSuccessfulRefresh(baseTimeMs) }
+
+            val manager =
+                PlayInAppReviewManager(
+                    reviewPreferences = prefs,
+                    deviceConfigDataStore = mockConfigStore(token = "valid-token"),
+                    eligibilityChecker = eligibilityChecker,
+                    reviewFlowLauncher = { throw CancellationException("cancelled") },
+                    currentVersionCodeProvider = { 40 },
+                    clock = { eligibleTimeMs },
+                )
+
+            manager.requestReviewIfEligible(activity)
+        }
+
+    @Test
+    fun `production constructor wires defaults and returns false when ineligible`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val prefs = createPreferences(this)
+
+            val manager =
+                PlayInAppReviewManager(
+                    reviewPreferences = prefs,
+                    deviceConfigDataStore = mockConfigStore(token = "valid-token"),
+                    eligibilityChecker = eligibilityChecker,
+                )
+
+            val launched = manager.requestReviewIfEligible(activity)
+
+            assertThat(launched).isFalse()
         }
 }

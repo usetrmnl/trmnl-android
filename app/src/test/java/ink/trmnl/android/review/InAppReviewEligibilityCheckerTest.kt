@@ -171,4 +171,23 @@ class InAppReviewEligibilityCheckerTest {
 
         assertThat(eligible).isTrue()
     }
+
+    @Test
+    fun `eligible when currentVersionCode is zero and never prompted`() {
+        val state =
+            InAppReviewState(
+                successfulRefreshCount = InAppReviewEligibilityChecker.MIN_SUCCESSFUL_REFRESHES,
+                firstSuccessfulRefreshEpochMs = baseTimeMs,
+            )
+
+        val eligible =
+            checker.isEligible(
+                state = state,
+                hasValidConfig = true,
+                currentVersionCode = 0,
+                nowEpochMs = baseTimeMs + sevenDaysMs,
+            )
+
+        assertThat(eligible).isTrue()
+    }
 }
