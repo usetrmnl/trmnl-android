@@ -1,0 +1,134 @@
+{
+  "version": "v2.16.0",
+  "app_name": "TRMNL Display",
+  "app_icon": "project-resources/google-play/ic_launcher-playstore.png",
+  "output_dir": "project-resources/google-play/generated/v2.16.0",
+  "crop": {
+    "phone": { "top": 0.045, "bottom": 0.020 },
+    "tablet": { "top": 0.032, "bottom": 0.024 },
+    "tablet_fullscreen": { "top": 0.0, "bottom": 0.0 }
+  },
+  "screenshots": {
+    "tablet_dashboard_primary": "project-resources/screenshots/tablet-pixel-2026.12.10-v2.16.0/14_dashboard_weather.png",
+    "tablet_dashboard_secondary": "project-resources/screenshots/tablet-pixel-2026.12.10-v2.16.0/08_dashboard_secondary.png",
+    "tablet_config_byos": "project-resources/screenshots/tablet-pixel-2026.12.10-v2.16.0/03_config_byos.png",
+    "tablet_refresh_schedule": "project-resources/screenshots/tablet-pixel-2026.12.10-v2.16.0/09_refresh_schedule.png",
+    "tablet_refresh_logs": "project-resources/screenshots/tablet-pixel-2026.12.10-v2.16.0/10_refresh_logs.png",
+    "phone_config_byos": "project-resources/screenshots/p10proxl-2026.12.10-v2.16.0/03_config_byos.png",
+    "phone_token_validated": "project-resources/screenshots/p10proxl-2026.12.10-v2.16.0/05_token_validated.png",
+    "phone_display_controls": "project-resources/screenshots/p10proxl-2026.12.10-v2.16.0/07_display_controls.png",
+    "phone_refresh_schedule": "project-resources/screenshots/p10proxl-2026.12.10-v2.16.0/08_refresh_schedule.png",
+    "phone_refresh_logs": "project-resources/screenshots/p10proxl-2026.12.10-v2.16.0/09_refresh_logs.png"
+  },
+  "phone_hero": {
+    "theme": "dark",
+    "eyebrow": "TRMNL DISPLAY",
+    "headline": "Your ePaper display, on any Android.",
+    "subtitle": "Mirror your TRMNL screen or run standalone on phones, tablets & ePaper devices.",
+    "right_eyebrow": "CALM & FOCUSED",
+    "right_headline": "1,000+ plugins at a glance.",
+    "right_subtitle": "Calendars, weather, photos, schedules & custom dashboards — always crisp.",
+    "pills": ["TRMNL", "BYOD", "BYOS"],
+    "primary_slot": "tablet_dashboard_primary",
+    "secondary_slot": "tablet_dashboard_secondary"
+  },
+  "phone_slides": [
+    {
+      "filename": "03_multi_mode.png",
+      "theme": "paper",
+      "eyebrow": "FLEXIBLE SETUP",
+      "headline": "Works with TRMNL, BYOD & BYOS.",
+      "subtitle": "Connect via API token or your own self-hosted server.",
+      "slot": "phone_config_byos"
+    },
+    {
+      "filename": "04_controls.png",
+      "theme": "sage",
+      "eyebrow": "DISPLAY CONTROLS",
+      "headline": "Instant playlist & refresh controls.",
+      "subtitle": "Advance plugins, reload on demand, or save screens.",
+      "slot": "phone_display_controls"
+    },
+    {
+      "filename": "05_schedule.png",
+      "theme": "sand",
+      "eyebrow": "ADAPTIVE REFRESH",
+      "headline": "Smart, battery-friendly updates.",
+      "subtitle": "Automatically syncs on your server's refresh schedule.",
+      "slot": "phone_refresh_schedule"
+    },
+    {
+      "filename": "06_logs.png",
+      "theme": "clay",
+      "eyebrow": "TRANSPARENCY",
+      "headline": "Track every screen refresh.",
+      "subtitle": "Inspect sync history, refresh rates & HTTP responses.",
+      "slot": "phone_refresh_logs"
+    }
+  ],
+  "tablet_slides": [
+    {
+      "filename": "01_tablet_hero.png",
+      "theme": "dark",
+      "eyebrow": "TRMNL DISPLAY",
+      "headline": "Turn any tablet into a calm ePaper display.",
+      "subtitle": "Show calendars, weather, photos & dashboards with zero distractions.",
+      "slot": "tablet_dashboard_primary",
+      "crop_mode": "tablet_fullscreen"
+    },
+    {
+      "filename": "02_tablet_dashboards.png",
+      "theme": "paper",
+      "eyebrow": "1,000+ PLUGINS",
+      "headline": "Everything you choose, nothing else.",
+      "subtitle": "Full-screen landscape layouts built for desks, walls & ePaper tablets.",
+      "slot": "tablet_dashboard_secondary",
+      "crop_mode": "tablet_fullscreen"
+    },
+    {
+      "filename": "03_tablet_setup.png",
+      "theme": "sage",
+      "eyebrow": "TRMNL · BYOD · BYOS",
+      "headline": "Connect to TRMNL or your own server.",
+      "subtitle": "Quick token setup for official TRMNL devices, BYOD licenses & BYOS.",
+      "slot": "tablet_config_byos",
+      "crop_mode": "tablet"
+    },
+    {
+      "filename": "04_tablet_schedule.png",
+      "theme": "sand",
+      "eyebrow": "ADAPTIVE REFRESH",
+      "headline": "Automatic updates, tuned to your server.",
+      "subtitle": "OS-optimized WorkManager scheduling keeps screens fresh & saves battery.",
+      "slot": "tablet_refresh_schedule",
+      "crop_mode": "tablet"
+    },
+    {
+      "filename": "05_tablet_logs.png",
+      "theme": "clay",
+      "eyebrow": "REFRESH HISTORY",
+      "headline": "Inspect every sync & response.",
+      "subtitle": "Built-in refresh logs make debugging BYOS and plugins effortless.",
+      "slot": "tablet_refresh_logs",
+      "crop_mode": "tablet"
+    }
+  ],
+  "feature_graphic": {
+    "eyebrow": "ANDROID · TABLET · EPAPER",
+    "title": "TRMNL Display",
+    "subtitle": "Calm ePaper dashboards on any Android screen.",
+    "pills": ["TRMNL", "BYOD", "BYOS"],
+    "slot": "tablet_dashboard_primary"
+  },
+  "readme_banner": {
+    "output_path_dark": "project-resources/gh-banner/readme-banner-dark.png",
+    "output_path_light": "project-resources/gh-banner/readme-banner-light.png",
+    "eyebrow": "ANDROID · TABLET · EPAPER",
+    "title": "TRMNL Display",
+    "subtitle": "Turn any Android phone, tablet, or ePaper device into a quiet TRMNL display.",
+    "pills": ["TRMNL", "BYOD", "BYOS", "EPAPER"],
+    "primary_slot": "tablet_dashboard_primary",
+    "secondary_slot": "tablet_dashboard_secondary",
+    "phone_slot": "phone_config_byos"
+  }
+}
