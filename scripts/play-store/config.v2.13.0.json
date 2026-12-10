@@ -24,7 +24,7 @@
     "theme": "dark",
     "eyebrow": "TRMNL DISPLAY",
     "headline": "Your ePaper display, on any Android.",
-    "subtitle": "Mirror your TRMNL screen or run standalone on phones, tablets & e-ink devices.",
+    "subtitle": "Mirror your TRMNL screen or run standalone on phones, tablets & ePaper devices.",
     "right_eyebrow": "CALM & FOCUSED",
     "right_headline": "1,000+ plugins at a glance.",
     "right_subtitle": "Calendars, weather, quotes, schedules & custom dashboards — always crisp.",
@@ -81,7 +81,7 @@
       "theme": "paper",
       "eyebrow": "1,000+ PLUGINS",
       "headline": "Everything you choose, nothing else.",
-      "subtitle": "Full-screen landscape layouts built for desks, walls & e-ink tablets.",
+      "subtitle": "Full-screen landscape layouts built for desks, walls & ePaper tablets.",
       "slot": "tablet_dashboard_secondary",
       "crop_mode": "tablet_fullscreen"
     },
@@ -114,7 +114,7 @@
     }
   ],
   "feature_graphic": {
-    "eyebrow": "ANDROID · TABLET · E-INK",
+    "eyebrow": "ANDROID · TABLET · EPAPER",
     "title": "TRMNL Display",
     "subtitle": "Calm ePaper dashboards on any Android screen.",
     "pills": ["TRMNL", "BYOD", "BYOS"],
