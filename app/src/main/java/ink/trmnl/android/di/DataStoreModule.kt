@@ -26,26 +26,28 @@ annotation class InAppReviewDataStore
 
 @ContributesTo(AppScope::class)
 interface DataStoreModule {
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideActivityLogDataStore(
-        @ApplicationContext context: Context,
-    ): DataStore<TrmnlRefreshLogs> =
-        DataStoreFactory.create(
-            serializer = TrmnlRefreshLogSerializer,
-            produceFile = { context.dataStoreFile("trmnl_activity_logs.json") },
-            corruptionHandler = null,
-            scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
-        )
+    companion object {
+        @Provides
+        @SingleIn(AppScope::class)
+        fun provideActivityLogDataStore(
+            @ApplicationContext context: Context,
+        ): DataStore<TrmnlRefreshLogs> =
+            DataStoreFactory.create(
+                serializer = TrmnlRefreshLogSerializer,
+                produceFile = { context.dataStoreFile("trmnl_activity_logs.json") },
+                corruptionHandler = null,
+                scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+            )
 
-    @Provides
-    @SingleIn(AppScope::class)
-    @InAppReviewDataStore
-    fun provideInAppReviewDataStore(
-        @ApplicationContext context: Context,
-    ): DataStore<Preferences> =
-        PreferenceDataStoreFactory.create(
-            scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
-            produceFile = { context.preferencesDataStoreFile("trmnl_in_app_review_store") },
-        )
+        @Provides
+        @SingleIn(AppScope::class)
+        @InAppReviewDataStore
+        fun provideInAppReviewDataStore(
+            @ApplicationContext context: Context,
+        ): DataStore<Preferences> =
+            PreferenceDataStoreFactory.create(
+                scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+                produceFile = { context.preferencesDataStoreFile("trmnl_in_app_review_store") },
+            )
+    }
 }

@@ -4,8 +4,12 @@ import android.app.Activity
 import com.google.android.play.core.ktx.launchReview
 import com.google.android.play.core.ktx.requestReview
 import com.google.android.play.core.review.ReviewManagerFactory
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import ink.trmnl.android.BuildConfig
 import ink.trmnl.android.data.TrmnlDeviceConfigDataStore
+import ink.trmnl.android.di.AppScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.firstOrNull
 import timber.log.Timber
@@ -30,7 +34,9 @@ interface InAppReviewManager {
 /**
  * Default [InAppReviewManager] backed by Google Play Core's In-App Review API.
  */
-class PlayInAppReviewManager(
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+class PlayInAppReviewManager internal constructor(
     private val reviewPreferences: InAppReviewPreferences,
     private val deviceConfigDataStore: TrmnlDeviceConfigDataStore,
     private val eligibilityChecker: InAppReviewEligibilityChecker,
@@ -38,6 +44,18 @@ class PlayInAppReviewManager(
     private val currentVersionCodeProvider: () -> Int = { BuildConfig.VERSION_CODE },
     private val clock: () -> Long = { System.currentTimeMillis() },
 ) : InAppReviewManager {
+    @Inject
+    constructor(
+        reviewPreferences: InAppReviewPreferences,
+        deviceConfigDataStore: TrmnlDeviceConfigDataStore,
+        eligibilityChecker: InAppReviewEligibilityChecker,
+    ) : this(
+        reviewPreferences = reviewPreferences,
+        deviceConfigDataStore = deviceConfigDataStore,
+        eligibilityChecker = eligibilityChecker,
+        reviewFlowLauncher = ::launchGooglePlayReviewFlow,
+    )
+
     private val isRequestInFlight = AtomicBoolean(false)
 
     override suspend fun requestReviewIfEligible(activity: Activity): Boolean {
