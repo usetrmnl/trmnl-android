@@ -54,4 +54,9 @@ object AppConfig {
      * URL for TRMNL Android documentation and guide article.
      */
     const val TRMNL_ANDROID_DOCUMENTATION_URL = "https://help.trmnl.com/en/articles/11647499-trmnl-for-android"
+
+    /**
+     * URL for TRMNL Display on Google Play Store.
+     */
+    const val TRMNL_ANDROID_PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=ink.trmnl.android"
 }

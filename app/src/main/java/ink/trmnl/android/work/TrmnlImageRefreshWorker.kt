@@ -13,6 +13,7 @@ import ink.trmnl.android.data.TrmnlDisplayRepository
 import ink.trmnl.android.data.log.TrmnlRefreshLogManager
 import ink.trmnl.android.di.WorkerModule
 import ink.trmnl.android.model.TrmnlDeviceConfig
+import ink.trmnl.android.review.InAppReviewPreferences
 import ink.trmnl.android.ui.display.TrmnlMirrorDisplayScreen
 import ink.trmnl.android.util.isHttpError
 import ink.trmnl.android.util.isHttpOk
@@ -48,6 +49,7 @@ class TrmnlImageRefreshWorker(
     private val trmnlWorkScheduler: TrmnlWorkScheduler,
     private val trmnlImageUpdateManager: TrmnlImageUpdateManager,
     private val imageMetadataStore: ImageMetadataStore,
+    private val inAppReviewPreferences: InAppReviewPreferences? = null,
 ) : CoroutineWorker(appContext, params) {
     companion object {
         private const val TAG = "TrmnlWorker"
@@ -227,6 +229,12 @@ class TrmnlImageRefreshWorker(
                 httpResponseMetadata = trmnlDisplayInfo.httpResponseMetadata,
             )
 
+            runCatching {
+                inAppReviewPreferences?.recordSuccessfulRefresh()
+            }.onFailure { e ->
+                Timber.tag(TAG).w(e, "Failed to record successful refresh for in-app review tracking")
+            }
+
             // NOTE: Image metadata caching is handled automatically by `TrmnlDisplayRepository`
             // when the API call succeeds, so we don't need to save it again here.
             // See https://github.com/usetrmnl/trmnl-android/issues/195
@@ -287,6 +295,7 @@ class TrmnlImageRefreshWorker(
         private val trmnlWorkScheduler: TrmnlWorkScheduler,
         private val trmnlImageUpdateManager: TrmnlImageUpdateManager,
         private val imageMetadataStore: ImageMetadataStore,
+        private val inAppReviewPreferences: InAppReviewPreferences,
     ) {
         fun create(
             appContext: Context,
@@ -301,6 +310,7 @@ class TrmnlImageRefreshWorker(
                 trmnlWorkScheduler = trmnlWorkScheduler,
                 trmnlImageUpdateManager = trmnlImageUpdateManager,
                 imageMetadataStore = imageMetadataStore,
+                inAppReviewPreferences = inAppReviewPreferences,
             )
     }
 }

@@ -78,6 +78,10 @@ turbine = "1.2.1"
 
 datastore = "1.2.1"
 
+# Google Play In-App Review API
+# https://developer.android.com/guide/playcore/in-app-review/kotlin-java
+playReview = "2.0.2"
+
 # https://developer.android.com/jetpack/androidx/releases/window
 # https://developer.android.com/develop/ui/compose/layouts/adaptive
 androidx-window = "1.5.1"
@@ -149,6 +153,9 @@ coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref 
 coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
 
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
+
+# Google Play In-App Review API
+play-review-ktx = { group = "com.google.android.play", name = "review-ktx", version.ref = "playReview" }
 
 # mocking library for Kotlin
 # https://github.com/mockk/mockk

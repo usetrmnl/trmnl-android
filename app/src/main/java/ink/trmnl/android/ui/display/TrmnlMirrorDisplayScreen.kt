@@ -60,6 +60,7 @@ import ink.trmnl.android.data.ImageMetadataStore
 import ink.trmnl.android.data.TrmnlDeviceConfigDataStore
 import ink.trmnl.android.di.AppScope
 import ink.trmnl.android.network.RateLimitInterceptor
+import ink.trmnl.android.review.InAppReviewManager
 import ink.trmnl.android.ui.FullScreenMode
 import ink.trmnl.android.ui.refreshlog.DisplayRefreshLogScreen
 import ink.trmnl.android.ui.settings.AppSettingsScreen
@@ -151,6 +152,7 @@ class TrmnlMirrorDisplayPresenter(
     private val trmnlImageUpdateManager: TrmnlImageUpdateManager,
     private val rateLimitInterceptor: RateLimitInterceptor,
     private val sub15MinRefreshTicker: Sub15MinRefreshTicker,
+    private val inAppReviewManager: InAppReviewManager,
 ) : Presenter<TrmnlMirrorDisplayScreen.State> {
     @Composable
     override fun present(): TrmnlMirrorDisplayScreen.State {
@@ -361,7 +363,15 @@ class TrmnlMirrorDisplayPresenter(
                     }
 
                     TrmnlMirrorDisplayScreen.Event.ToggleOverlayControls -> {
-                        overlayControlsVisible = !overlayControlsVisible
+                        val openingOverlay = !overlayControlsVisible
+                        overlayControlsVisible = openingOverlay
+                        if (openingOverlay) {
+                            activity?.let { currentActivity ->
+                                scope.launch {
+                                    inAppReviewManager.requestReviewIfEligible(currentActivity)
+                                }
+                            }
+                        }
                     }
 
                     TrmnlMirrorDisplayScreen.Event.LoadNextPlaylistItemImage -> {
