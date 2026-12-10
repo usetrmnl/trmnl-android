@@ -119,5 +119,16 @@
     "subtitle": "Calm ePaper dashboards on any Android screen.",
     "pills": ["TRMNL", "BYOD", "BYOS"],
     "slot": "tablet_dashboard_primary"
+  },
+  "readme_banner": {
+    "output_path_dark": "project-resources/gh-banner/readme-banner-dark.png",
+    "output_path_light": "project-resources/gh-banner/readme-banner-light.png",
+    "eyebrow": "ANDROID · TABLET · EPAPER",
+    "title": "TRMNL Display",
+    "subtitle": "Turn any Android phone, tablet, or ePaper device into a quiet TRMNL display.",
+    "pills": ["TRMNL", "BYOD", "BYOS", "EPAPER"],
+    "primary_slot": "tablet_dashboard_primary",
+    "secondary_slot": "tablet_dashboard_secondary",
+    "phone_slot": "phone_config_byos"
   }
 }
