@@ -763,6 +763,218 @@ def build_feature_graphic_html(
 """
 
 
+def build_readme_banner_html(
+    banner_cfg: dict[str, Any],
+    icon_uri: str,
+    primary_uri: str,
+    secondary_uri: str,
+    phone_uri: str | None = None,
+) -> str:
+    theme = THEMES["dark"]
+    css = base_css(theme, 1800, 600)
+    pills_html = "".join(
+        f'<span class="banner-pill">{html.escape(p)}</span>'
+        for p in banner_cfg.get("pills", [])
+    )
+    phone_html = (
+        f"""
+    <div class="device-phone">
+      <div class="device-phone-screen">
+        <img src="{phone_uri}" alt="TRMNL Display phone controls" />
+      </div>
+    </div>
+        """
+        if phone_uri
+        else ""
+    )
+    return f"""<!doctype html>
+<html>
+<head><meta charset="utf-8"><style>
+{css}
+.canvas {{
+  position: relative;
+  width: 1800px;
+  height: 600px;
+  z-index: 2;
+  overflow: hidden;
+}}
+.grid-lines {{
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(239, 235, 228, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(239, 235, 228, 0.045) 1px, transparent 1px);
+  background-size: 72px 72px;
+  mask-image: radial-gradient(ellipse at 64% 50%, black 25%, transparent 82%);
+  pointer-events: none;
+}}
+.glow {{
+  position: absolute;
+  right: 120px;
+  top: -120px;
+  width: 720px;
+  height: 720px;
+  background: radial-gradient(circle, rgba(248, 101, 75, 0.22) 0%, rgba(248, 101, 75, 0.05) 45%, transparent 72%);
+  pointer-events: none;
+}}
+.left {{
+  position: absolute;
+  left: 76px;
+  top: 76px;
+  width: 720px;
+  z-index: 5;
+}}
+.brand {{
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 28px;
+}}
+.app-icon {{
+  width: 76px;
+  height: 76px;
+  border-radius: 18px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
+}}
+.eyebrow {{
+  font-size: 15px;
+  padding: 8px 16px;
+  gap: 8px;
+}}
+.eyebrow-dot {{
+  width: 7px;
+  height: 7px;
+}}
+.title {{
+  font-size: 80px;
+  font-weight: 460;
+  line-height: 1.02;
+  letter-spacing: -0.028em;
+  color: {theme['ink']};
+  margin-bottom: 18px;
+}}
+.subtitle {{
+  font-size: 27px;
+  font-weight: 360;
+  line-height: 1.36;
+  color: {theme['ink_sub']};
+  max-width: 640px;
+  margin-bottom: 34px;
+}}
+.pills {{
+  display: flex;
+  gap: 12px;
+}}
+.banner-pill {{
+  padding: 9px 20px;
+  border-radius: 999px;
+  background: rgba(239, 235, 228, 0.08);
+  border: 1.5px solid rgba(239, 235, 228, 0.20);
+  color: #EFEBE4;
+  font-size: 16px;
+  font-weight: 520;
+  letter-spacing: 0.07em;
+}}
+/* Secondary tablet layered behind on the far right */
+.device-secondary {{
+  position: absolute;
+  left: 1210px;
+  top: 175px;
+  width: 660px;
+  padding: 14px;
+  border-radius: 26px;
+  background: #1B1917;
+  border: 1.5px solid rgba(239, 235, 228, 0.14);
+  box-shadow: 0 32px 72px rgba(0, 0, 0, 0.56);
+  transform: rotate(5.5deg);
+  z-index: 2;
+}}
+.device-secondary img {{
+  display: block;
+  width: 100%;
+  border-radius: 14px;
+}}
+/* Primary landscape TRMNL tablet */
+.device-primary {{
+  position: absolute;
+  left: 845px;
+  top: 66px;
+  width: 720px;
+  padding: 16px;
+  border-radius: 28px;
+  background: linear-gradient(145deg, #2E2A26 0%, #191715 100%);
+  border: 1.5px solid rgba(239, 235, 228, 0.20);
+  box-shadow: 0 40px 88px rgba(0, 0, 0, 0.64), 0 12px 28px rgba(0, 0, 0, 0.42);
+  transform: rotate(-4deg);
+  z-index: 3;
+}}
+.device-primary-inner {{
+  background: #F6F4F0;
+  border-radius: 14px;
+  overflow: hidden;
+}}
+.device-primary img {{
+  display: block;
+  width: 100%;
+}}
+/* Portrait phone peeking in front on bottom right */
+.device-phone {{
+  position: absolute;
+  left: 1470px;
+  top: 168px;
+  width: 248px;
+  padding: 10px 10px 0 10px;
+  border-radius: 32px 32px 0 0;
+  background: linear-gradient(180deg, #2B2723 0%, #181614 100%);
+  border: 1.5px solid rgba(239, 235, 228, 0.22);
+  border-bottom: none;
+  box-shadow: 0 32px 68px rgba(0, 0, 0, 0.68);
+  transform: rotate(3.5deg);
+  z-index: 4;
+}}
+.device-phone-screen {{
+  width: 100%;
+  border-radius: 22px 22px 0 0;
+  overflow: hidden;
+  background: #FFFFFF;
+}}
+.device-phone-screen img {{
+  display: block;
+  width: 100%;
+  height: auto;
+}}
+</style></head>
+<body>
+  <div class="grain"></div>
+  <div class="canvas">
+    <div class="grid-lines"></div>
+    <div class="glow"></div>
+    <div class="left">
+      <div class="brand">
+        <img class="app-icon" src="{icon_uri}" alt="TRMNL Display icon" />
+        <div class="eyebrow"><span class="eyebrow-dot"></span>{html.escape(banner_cfg['eyebrow'])}</div>
+      </div>
+      <h1 class="title">{html.escape(banner_cfg['title'])}</h1>
+      <p class="subtitle">{html.escape(banner_cfg['subtitle'])}</p>
+      <div class="pills">{pills_html}</div>
+    </div>
+
+    <div class="device-secondary">
+      <img src="{secondary_uri}" alt="TRMNL ePaper dashboard secondary" />
+    </div>
+
+    <div class="device-primary">
+      <div class="device-primary-inner">
+        <img src="{primary_uri}" alt="TRMNL ePaper dashboard primary" />
+      </div>
+    </div>
+    {phone_html}
+  </div>
+</body>
+</html>
+"""
+
+
 def build_preview_grid(
     phone_files: list[Path],
     tablet_files: list[Path],
@@ -917,6 +1129,21 @@ def main() -> None:
         fg_png = out_dir / "feature-graphic.png"
         render_html_to_png(chrome_bin, fg_html, 1024, 500, fg_png, tmp_dir)
         print(f"  ✓ {fg_png.relative_to(REPO_ROOT)}")
+
+        # 4b. Optional GitHub README Hero Banner (1800x600)
+        banner_cfg = cfg.get("readme_banner")
+        if banner_cfg:
+            phone_slot = banner_cfg.get("phone_slot")
+            banner_html = build_readme_banner_html(
+                banner_cfg,
+                icon_uri,
+                get_screenshot_uri(banner_cfg["primary_slot"], "tablet_fullscreen"),
+                get_screenshot_uri(banner_cfg["secondary_slot"], "tablet_fullscreen"),
+                get_screenshot_uri(phone_slot, "phone") if phone_slot else None,
+            )
+            banner_png = resolve_path(banner_cfg["output_path"])
+            render_html_to_png(chrome_bin, banner_html, 1800, 600, banner_png, tmp_dir)
+            print(f"  ✓ {banner_png.relative_to(REPO_ROOT)}")
 
         # 5. Preview Contact Sheet
         preview_png = out_dir / "preview-grid.png"

@@ -1,6 +1,6 @@
 # Google Play Store Asset Generator
 
-Reproducible pipeline for generating Google Play Store screenshots (**Phone** `1080×1920`, **10" Tablet** `1920×1200`) and the **Feature Graphic** (`1024×500`) for **TRMNL Display** (`ink.trmnl.android`).
+Reproducible pipeline for generating Google Play Store screenshots (**Phone** `1080×1920`, **10" Tablet** `1920×1200`), the **Feature Graphic** (`1024×500`), and the **GitHub README Hero Banner** (`1800×600`, 3:1) for **TRMNL Display** (`ink.trmnl.android`).
 
 All typography, colors, and textures follow the official `trmnl.com` design system. See [DESIGN_SPEC.md](DESIGN_SPEC.md) for the full visual specification and brand tokens.
 
@@ -42,10 +42,10 @@ Save raw device screenshots under `project-resources/screenshots/` using the rep
 
 | Config Slot | Device / Orientation | What to Capture | Used In |
 |---|---|---|---|
-| `tablet_dashboard_primary` | Tablet, landscape (full-screen) | Primary TRMNL ePaper dashboard (multi-widget screen) | Phone Hero (Slides 1–2), Tablet Slide 1, Feature Graphic |
-| `tablet_dashboard_secondary` | Tablet, landscape (full-screen) | Second TRMNL ePaper dashboard (different plugin layout) | Phone Hero (Slide 2 layer), Tablet Slide 2 |
+| `tablet_dashboard_primary` | Tablet, landscape (full-screen) | Primary TRMNL ePaper dashboard (multi-widget screen) | Phone Hero (Slides 1–2), Tablet Slide 1, Feature Graphic, README Banner |
+| `tablet_dashboard_secondary` | Tablet, landscape (full-screen) | Second TRMNL ePaper dashboard (different plugin layout) | Phone Hero (Slide 2 layer), Tablet Slide 2, README Banner |
 | `phone_config_byos` | Phone, portrait | Settings → Display Configuration (`BYOS` or `TRMNL` tab) | Phone Slide 3 |
-| `phone_display_controls` | Phone, portrait | Display screen with **Display Controls** overlay sheet open | Phone Slide 4 |
+| `phone_display_controls` | Phone, portrait | Display screen with **Display Controls** overlay sheet open | Phone Slide 4, README Banner |
 | `phone_refresh_schedule` | Phone, portrait | Settings → Display Configuration scrolled to **Refresh Schedule** card | Phone Slide 5 |
 | `phone_refresh_logs` | Phone, portrait | **Display Refresh Logs** screen with 3+ successful entries | Phone Slide 6 |
 | `tablet_config_byos` | Tablet, landscape | Settings → Display Configuration | Tablet Slide 3 |
@@ -125,7 +125,8 @@ In **Google Play Console → Grow users → Store presence → Main store listin
 1. **Feature graphic (`1024×500`):** Upload `feature-graphic.png`.
 2. **Phone screenshots (`1080×1920`):** Upload `phone/01_hero_left.png` through `phone/06_logs.png` **in exact numerical order** so `01_hero_left.png` and `02_hero_right.png` sit adjacent as a panoramic hero.
 3. **10-inch tablet screenshots (`1920×1200`):** Upload `tablet-10inch/01_tablet_hero.png` through `05_tablet_logs.png` in order.
-4. *(Optional)* Sync the generated tablet screenshots or feature graphic into `fastlane/metadata/android/en-US/images/` if you want Fastlane metadata to match.
+4. *(Optional)* If `"readme_banner"` is present in the config, the script also regenerates `project-resources/gh-banner/readme-banner.png` (`1800×600` 3:1 hero banner embedded at the top of the repo `README.md`).
+5. *(Optional)* Sync the generated tablet screenshots or feature graphic into `fastlane/metadata/android/en-US/images/` if you want Fastlane metadata to match.
 
 ---
 
