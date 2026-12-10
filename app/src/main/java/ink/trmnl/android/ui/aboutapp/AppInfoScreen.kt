@@ -53,6 +53,7 @@ import ink.trmnl.android.BuildConfig
 import ink.trmnl.android.R
 import ink.trmnl.android.data.AppConfig.TRMNL_ANDROID_APP_GITHUB_URL
 import ink.trmnl.android.data.AppConfig.TRMNL_ANDROID_DOCUMENTATION_URL
+import ink.trmnl.android.data.AppConfig.TRMNL_ANDROID_PLAY_STORE_URL
 import ink.trmnl.android.data.AppConfig.TRMNL_SITE_URL
 import ink.trmnl.android.di.AppScope
 import ink.trmnl.android.ui.aboutapp.AppInfoScreen.Event
@@ -81,6 +82,8 @@ data object AppInfoScreen : Screen {
         data object OpenTrmnlSite : Event()
 
         data object OpenTrmnlAndroidDoc : Event()
+
+        data object RateOnPlayStore : Event()
     }
 }
 
@@ -113,6 +116,10 @@ class AppInfoPresenter(
 
                     Event.OpenTrmnlAndroidDoc -> {
                         uriHandler.openUri(TRMNL_ANDROID_DOCUMENTATION_URL)
+                    }
+
+                    Event.RateOnPlayStore -> {
+                        uriHandler.openUri(TRMNL_ANDROID_PLAY_STORE_URL)
                     }
                 }
             },
@@ -268,6 +275,18 @@ fun AppInfoContent(
                         subtitle = "Learn more about TRMNL e-ink hardware",
                         iconPainter = painterResource(R.drawable.outline_link_2_24),
                         onClick = { state.eventSink(Event.OpenTrmnlSite) },
+                    )
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    )
+
+                    ResourceLinkItem(
+                        title = "Rate on Google Play",
+                        subtitle = "Share feedback and help others discover TRMNL Display",
+                        iconVector = Icons.Default.Star,
+                        onClick = { state.eventSink(Event.RateOnPlayStore) },
                     )
                 }
             }

@@ -50,6 +50,9 @@ object Icons {
         val Share: ImageVector
             @Composable get() = ImageVector.vectorResource(id = R.drawable.ic_share_24dp)
 
+        val Star: ImageVector
+            @Composable get() = ImageVector.vectorResource(id = R.drawable.ic_star_24dp)
+
         val Warning: ImageVector
             @Composable get() = ImageVector.vectorResource(id = R.drawable.ic_warning_24dp)
     }
