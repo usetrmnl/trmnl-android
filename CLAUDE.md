@@ -4,19 +4,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-TRMNL Android is a native Android app that displays TRMNL e-ink device content on Android phones, tablets, and e-ink displays. It connects to TRMNL or BYOS (Bring Your Own Server) APIs, fetches display images periodically, and renders them. The app can function as a mirror for existing TRMNL devices or as a standalone device.
+TRMNL Android is a native Android app that displays TRMNL ePaper content on Android phones, tablets, and ePaper displays. It connects to TRMNL or BYOS (Build Your Own Server) APIs, fetches display images periodically, and renders them. The app can function as a mirror for existing TRMNL devices or as a standalone device.
 
 **Tech Stack:**
-- Language: Kotlin (100%)
-- Build: Gradle 9.4.1 with AGP 9.2.0
+- Language: Kotlin 2.4.10 (100%)
+- Build: Gradle 9.5.0 with AGP 9.3.1
 - Min SDK: 28 (Android 9.0 Pie), Target SDK: 37 (Android 17.0)
-- UI: Jetpack Compose with Circuit UDF architecture (Slack's unidirectional data flow)
-- DI: Metro 1.4.1 (dev.zacsweers.metro) with MetroX Android for compile-time DI
+- UI: Jetpack Compose (BOM `2026.08.00`) with Circuit 0.36.1 UDF architecture (Slack's unidirectional data flow)
+- DI: Metro 1.4.2 (`dev.zacsweers.metro`) with MetroX Android for compile-time DI
 - Background Work: WorkManager 2.11.2 (15-minute minimum interval + 60-second scheduling buffer for background/`>= 15m` work) + `Sub15MinRefreshTicker` (lifecycle-scoped foreground ticker for `< 15m` active-screen refreshes)
-- Networking: Retrofit 2.11.0 + OkHttp 4.12.0 + Moshi 1.15.2
-- Image Loading: Coil 3.4.0 with OkHttp integration
+- Networking: Retrofit 3.0.0 + OkHttp 5.4.0 + Moshi 1.15.2
+- Image Loading: Coil 3.5.0 with OkHttp integration
 - API Result Modeling: EitherNet 2.0.0 from Slack
-- Data Storage: DataStore 1.2.1 for preferences/tokens
+- Data Storage: DataStore 1.2.1 for preferences, tokens, logs, and in-app review tracking
+- In-App Reviews: Google Play In-App Review (`play-review-ktx 2.0.2`)
 - Logging: Timber 5.0.1
 
 ## Essential Build Commands
@@ -98,6 +99,11 @@ app/src/main/java/ink/trmnl/android/
 │   ├── TrmnlUserApiService.kt           # User API endpoints
 │   ├── model/                           # API response models
 │   ├── util/                            # Networking utilities
+├── review/                      # Google Play In-App Review
+│   ├── InAppReviewEligibilityChecker.kt # Eligibility & cooldown rules
+│   ├── InAppReviewManager.kt            # PlayInAppReviewManager (@ContributesBinding)
+│   ├── InAppReviewPreferences.kt        # DataStore refresh/prompt tracker
+│   ├── InAppReviewState.kt              # Persisted review state model
 ├── ui/                          # Jetpack Compose screens
 │   ├── aboutapp/AppInfoScreen.kt               # About app screen
 │   ├── devicemodel/DeviceModelSelectorScreen.kt # Device model picker
@@ -115,9 +121,10 @@ app/src/main/java/ink/trmnl/android/
 │   ├── InputValidator.kt              # Token/URL validation
 │   ├── NetworkExtensions.kt           # Network response extensions
 │   ├── WorkInfoExtensions.kt          # WorkInfo observation helpers
-├── work/                        # Background work
+├── work/                        # Background & foreground refresh work
 │   ├── RefreshWorkResult.kt           # Worker result types
 │   ├── RefreshWorkType.kt             # Periodic vs one-time enum
+│   ├── Sub15MinRefreshTicker.kt       # Foreground < 15m active-screen ticker
 │   ├── TrmnlImageRefreshWorker.kt     # Worker implementation
 │   ├── TrmnlImageUpdateManager.kt     # Image update flow
 │   ├── TrmnlWorkScheduler.kt          # WorkManager scheduling
@@ -133,7 +140,8 @@ app/src/main/java/ink/trmnl/android/
 
 **Dependency Injection:**
 - Metro for compile-time code generation via Kotlin compiler plugin (no KAPT)
-- `@ContributesTo(AppScope::class)` for module contribution
+- `@ContributesTo(AppScope::class)` for module contribution (with `companion object` `@Provides` for static calls)
+- `@ContributesBinding(AppScope::class)` for binding implementations directly to interfaces (e.g., `PlayInAppReviewManager : InAppReviewManager`)
 - `@SingleIn(AppScope::class)` for app-scoped singletons
 - `@DependencyGraph(AppScope::class)` on `AppGraph` as the root component
 - Circuit integration: `arg("circuit.codegen.mode", "metro")`
@@ -155,10 +163,10 @@ app/src/main/java/ink/trmnl/android/
 - EitherNet wraps responses: `ApiResult<Success, Failure>`
 
 **Image Loading Flow:**
-1. WorkManager triggers `TrmnlImageRefreshWorker`
-2. Worker fetches from `TrmnlDisplayRepository`
+1. WorkManager (or `Sub15MinRefreshTicker` for `< 15m` active-screen refreshes) triggers `TrmnlImageRefreshWorker`
+2. Worker serializes via `refreshMutex`, fetches from `TrmnlDisplayRepository`, logs results, and records successful refreshes in `InAppReviewPreferences`
 3. Worker updates `TrmnlImageUpdateManager` (periodic) or returns result (one-time)
-4. MainActivity observes WorkInfo, calls `TrmnlImageUpdateManager.updateImage()` (one-time only)
+4. MainActivity observes WorkInfo, calls `TrmnlImageUpdateManager.updateImage()` on success or `reportRefreshFailure(preserveCachedImage = isPeriodicRefresh)` on failure
 5. `TrmnlMirrorDisplayScreen` collects from `imageUpdateFlow`
 6. Coil's `AsyncImage` loads image
    - HTTP 403 (expired URL): Auto-triggers refresh
@@ -166,7 +174,7 @@ app/src/main/java/ink/trmnl/android/
 
 ## Configuration Files
 
-- `app/build.gradle.kts` - Version: versionCode=36, versionName="2.11.0"
+- `app/build.gradle.kts` - App build config & versioning (managed via `version-management.yml`; run `./scripts/show_version_info.sh` for current version)
 - `gradle/libs.versions.toml` - Centralized dependency versions
 - `.editorconfig` - ktlint rule: `ktlint_function_naming_ignore_when_annotated_with = Composable`
 - `secret.properties` (optional) - Local keystore secrets (not in repo)
@@ -223,8 +231,9 @@ The project uses optimized Gradle settings based on best practices from the [Now
 
 1. **android.yml** - PR & main branch: lint + test + build (~3 min)
 2. **android-lint.yml** - Post-merge: Android lint validation (~50s)
-3. **android-release.yml** - Release builds: signed APK + AAB
-4. **version-management.yml** - Manual version bumping
+3. **kover.yml** - Code coverage reporting via Kover + Codecov
+4. **android-release.yml** - Release builds: signed APK + AAB
+5. **version-management.yml** - Manual version bumping
 
 ## Common Issues
 
@@ -238,7 +247,7 @@ The project uses optimized Gradle settings based on best practices from the [Now
 
 ## Code Style
 
-- Linter: ktlint via kotlinter-gradle 5.5.0
+- Linter: ktlint via kotlinter-gradle 5.7.0
 - Format: `./gradlew formatKotlin` (auto-fixes)
 - Check: `./gradlew lintKotlin` (no modifications)
 - Only customization: Allow PascalCase for `@Composable` functions
@@ -249,7 +258,7 @@ The project uses optimized Gradle settings based on best practices from the [Now
 
 - **Location:** `app/src/main/java/ink/trmnl/android/ui/icons/Icons.kt`
 - **Structure:** Nested objects matching Material Icons API
-  - `Icons.Default.*` - Filled icons (CheckCircle, Clear, DateRange, PlayArrow, Refresh, Settings, Share, Warning)
+  - `Icons.Default.*` - Filled icons (Adb, Android, Badge, CheckCircle, Clear, DateRange, Key, Link, PlayArrow, Refresh, Settings, Share, Star, Warning)
   - `Icons.Outlined.*` - Outlined variants (Info, Warning)
   - `Icons.AutoMirrored.Filled.*` - Auto-mirrored for RTL (ArrowBack, ArrowForward, List)
 
@@ -264,16 +273,16 @@ The project uses optimized Gradle settings based on best practices from the [Now
 
 ## Testing
 
-- Unit tests: `app/src/test/` (Robolectric 4.16.1, MockK 1.14.11, Truth 1.4.5)
+- Unit tests: `app/src/test/` (Robolectric 4.16.1, MockK 1.14.11, Truth 1.4.5, Turbine 1.2.1)
 - Run: `./gradlew testDebugUnitTest`
-- Current status: 216 tests, 3 skipped
+- Coverage: Kover 0.9.9 (`./gradlew koverHtmlReportDebug`)
 
 ## Important Notes
 
 - **Authentication**: Token-based auth required (TRMNL access token or device ID/MAC address)
-- **BYOS Support**: Supports custom server URLs for BYOS installations
-- **Screen Wake Lock**: `FLAG_KEEP_SCREEN_ON` doesn't work reliably on e-Ink tablets due to aggressive battery optimization
-- **Kotlin Version**: 2.3.20+ (Metro removed the Dagger/KAPT compatibility constraint)
+- **BYOS Support**: Supports custom server URLs for BYOS (Build Your Own Server) installations
+- **Screen Wake Lock**: `FLAG_KEEP_SCREEN_ON` doesn't work reliably on ePaper tablets due to aggressive battery optimization
+- **Kotlin Version**: 2.4.10 (Metro removed the Dagger/KAPT compatibility constraint)
 - **No Product Flavors**: Only debug/release build types exist
 
 ## Copilot Instructions Context

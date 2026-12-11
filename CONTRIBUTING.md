@@ -15,17 +15,20 @@ This guide will help you get started with the TRMNL Android application developm
 The app uses a modern Android architecture with the following components:
 
 - **UI**: Jetpack Compose with Circuit UDF architecture
-- **Background Processing**: WorkManager for scheduled image (re)loading
+- **Background & Foreground Refresh**: WorkManager (`>= 15m` / background) + `Sub15MinRefreshTicker` (`< 15m` active-screen foreground refreshes)
 - **Networking**: Retrofit, OkHttp, Moshi, and EitherNet for API communication
-- **DI**: Metro for dependency injection
-- **Data Storage**: DataStore for preferences and token storage
+- **DI**: Metro for compile-time dependency injection (`@ContributesTo`, `@ContributesBinding`)
+- **Data Storage**: DataStore for device config, image metadata, refresh logs, and in-app review tracking
+- **In-App Reviews**: Google Play In-App Review API (`play-review-ktx`) for active, configured users
 
 #### Key Features/Screens
 
-- Main TRMNL visualization in `TrmnlMirrorDisplayScreen`
-- Settings management via `AppSettingsScreen`
-- Image refresh log/history in `DisplayRefreshLogScreen`
-- Background refresh scheduling with `TrmnlWorkScheduler` & `TrmnlImageRefreshWorker`
+- Main TRMNL visualization in `TrmnlMirrorDisplayScreen` + `OverlayDisplaySettingsView`
+- Settings & device configuration via `AppSettingsScreen` and `DeviceModelSelectorScreen`
+- About & external links via `AppInfoScreen`
+- Image refresh log/history & HTTP response inspector in `DisplayRefreshLogScreen`
+- Hybrid refresh scheduling with `TrmnlWorkScheduler`, `Sub15MinRefreshTicker`, and `TrmnlImageRefreshWorker`
+- Non-intrusive rating prompt via `InAppReviewManager` (`PlayInAppReviewManager`)
 
 </details>
 
@@ -122,60 +125,69 @@ Here is a generated sequence diagram illustrating the flow of image loading in t
 
 ```mermaid
 sequenceDiagram
+    participant Ticker as Sub15MinRefreshTicker
     participant WorkManager
-    participant TrmnlImageRefreshWorker
-    participant TrmnlDisplayRepository
+    participant Worker as TrmnlImageRefreshWorker
+    participant Repo as TrmnlDisplayRepository
     participant MainActivity
-    participant TrmnlImageUpdateManager
-    participant TrmnlMirrorDisplayScreen
+    participant Manager as TrmnlImageUpdateManager
+    participant Screen as TrmnlMirrorDisplayScreen
     participant AsyncImage
 
-    Note over WorkManager: Scheduled or one-time work
+    Note over Ticker,WorkManager: Hybrid refresh<br/>WorkManager (>= 15m) + Ticker (< 15m)
 
-    WorkManager->>TrmnlImageRefreshWorker: Start work (periodic/one-time)
-    
-    TrmnlImageRefreshWorker->>TrmnlDisplayRepository: Get display data
-    TrmnlDisplayRepository-->>TrmnlImageRefreshWorker: Return image URL & metadata
-    
+    opt Active screen & refresh interval < 15m
+        Ticker->>WorkManager: Enqueue one-time refresh (KEEP, type=PERIODIC)
+    end
+
+    WorkManager->>Worker: Start work (periodic or one-time)
+    Note over Worker: Serialized via refreshMutex<br/>(deduplicates < 15m refreshes)
+
+    Worker->>Repo: Get display data (TRMNL / BYOD / BYOS)
+    Repo-->>Worker: Return image URL & metadata
+
     alt Success
-        TrmnlImageRefreshWorker-->>WorkManager: Return success with imageUrl in output data
-        
+        Worker->>Worker: Log success & record InAppReviewPreferences refresh
+        Worker-->>WorkManager: Return success with imageUrl in output data
+
         alt Periodic Work
-            Note over TrmnlImageRefreshWorker: Workaround for periodic work observer issue
-            TrmnlImageRefreshWorker->>TrmnlImageUpdateManager: updateImage(imageUrl, refreshInterval)
+            Note over Worker: Workaround for periodic work observer issue
+            Worker->>Manager: updateImage(imageUrl, refreshInterval)
         end
     else Failure
-        TrmnlImageRefreshWorker-->>WorkManager: Return failure with error message
+        Worker->>Worker: Log failure
+        Worker-->>WorkManager: Return failure with errorMessage & workType
     end
-    
+
     WorkManager-->>MainActivity: Notify work completed via WorkInfo observer
 
     alt Success (One-time work)
-        MainActivity->>TrmnlImageUpdateManager: updateImage(imageUrl)
+        MainActivity->>Manager: updateImage(imageUrl)
     else Failure
-        MainActivity->>TrmnlImageUpdateManager: updateImage("", errorMessage)
+        MainActivity->>Manager: reportRefreshFailure(error, preserveCachedImage=isPeriodic)
+        Note over Manager: Keeps cached image on<br/>transient periodic failures
     end
 
-    Note right of TrmnlImageUpdateManager: Notifies via imageUpdateFlow
+    Note right of Manager: Notifies via imageUpdateFlow
 
-    TrmnlImageUpdateManager-->>TrmnlMirrorDisplayScreen: Emit new image metadata
-    
+    Manager-->>Screen: Emit new image metadata
+
     alt Success
-        TrmnlMirrorDisplayScreen->>AsyncImage: Load image from URL
-        
+        Screen->>AsyncImage: Load image from URL
+
         alt Image Loads Successfully
-            AsyncImage-->>TrmnlMirrorDisplayScreen: Image displayed
+            AsyncImage-->>Screen: Image displayed
         else Image Load Failure (HTTP 403 - Expired URL)
-            AsyncImage-->>TrmnlMirrorDisplayScreen: onError callback triggered
-            TrmnlMirrorDisplayScreen->>TrmnlMirrorDisplayScreen: eventSink(RefreshCurrentPlaylistItemRequested)
-            Note over TrmnlMirrorDisplayScreen: Trigger refresh for fresh URL
+            AsyncImage-->>Screen: onError callback triggered
+            Screen->>Screen: eventSink(RefreshCurrentPlaylistItemRequested)
+            Note over Screen: Trigger refresh for fresh URL
         else Image Load Failure (Other errors)
-            AsyncImage-->>TrmnlMirrorDisplayScreen: onError callback triggered
-            TrmnlMirrorDisplayScreen->>TrmnlMirrorDisplayScreen: eventSink(ImageLoadingError)
-            Note over TrmnlMirrorDisplayScreen: Display error UI
+            AsyncImage-->>Screen: onError callback triggered
+            Screen->>Screen: eventSink(ImageLoadingError)
+            Note over Screen: Display error UI
         end
-    else Failure
-        TrmnlMirrorDisplayScreen->>TrmnlMirrorDisplayScreen: Display error message
+    else Failure (No cached image or manual refresh)
+        Screen->>Screen: Display error message
     end
 ```
 
@@ -184,31 +196,31 @@ sequenceDiagram
 
 ### 📖 Flow Explanation
 
-1. **WorkManager** initiates the image refresh work (either periodic scheduled work or one-time work)
+1. **Hybrid Refresh Trigger (`WorkManager` + `Sub15MinRefreshTicker`)**:
+   - **WorkManager** handles periodic background refreshes (`>= 15m` minimum + 60s buffer) and manual one-time refreshes (`REPLACE`).
+   - **Sub15MinRefreshTicker** (scoped to `Lifecycle.State.RESUMED` in `TrmnlMirrorDisplayScreen`) handles exact `< 15m` active-screen refreshes and stale catch-up on resume by enqueuing one-time work with `KEEP` policy tagged as `RefreshWorkType.PERIODIC`.
 
 2. **TrmnlImageRefreshWorker** executes the work:
-    - Fetches display data from TrmnlDisplayRepository
-    - Adds success/failure log entry
-    - Returns result with image URL or error message
-    - **For periodic work only**: Directly calls `TrmnlImageUpdateManager.updateImage()` as a workaround for potential WorkInfo observer issues with periodic work
+   - Acquires `refreshMutex` to serialize config lookup, `< 15m` cache deduplication, network fetch, and cache updates.
+   - Fetches display data from `TrmnlDisplayRepository` (with `RateLimitInterceptor` handling HTTP 429 retries transparently).
+   - Records a success/failure entry in `TrmnlRefreshLogManager` and (on success) increments `InAppReviewPreferences` for in-app review eligibility.
+   - **For periodic work only**: Directly calls `TrmnlImageUpdateManager.updateImage()` as a workaround for WorkInfo observer limitations on periodic work.
 
 3. **MainActivity** observes the work completion:
-    - Receives WorkInfo updates from WorkManager
-    - Calls `TrmnlImageUpdateManager.updateImage()` with new image URL (for one-time work) or error message
+   - Receives `WorkInfo` updates from WorkManager for both periodic and one-time unique work.
+   - On success: calls `TrmnlImageUpdateManager.updateImage(newImageUrl)`.
+   - On failure: calls `TrmnlImageUpdateManager.reportRefreshFailure(errorMessage, preserveCachedImage = isPeriodicRefresh)` so transient periodic failures keep the currently displayed cached image instead of flashing an error screen.
 
-4. **TrmnlImageUpdateManager** gets notified of new image:
-    - Receives updates from either MainActivity (one-time work) or directly from TrmnlImageRefreshWorker (periodic work)
-    - Updates the image metadata
-    - Emits the update through imageUpdateFlow
+4. **TrmnlImageUpdateManager** notifies observers:
+   - Updates its `StateFlow<ImageMetadata?>` (`imageUpdateFlow`) and emits updates to the display screen.
 
 5. **TrmnlMirrorDisplayScreen** receives the update:
-    - Collects from imageUpdateFlow
-    - Updates state with new image URL or error
+   - Collects from `imageUpdateFlow` and updates Compose state with the new image URL or error.
 
-6. **AsyncImage** loads the image:
-    - On success: Displays the image
-    - On failure: Triggers onError callback
-      - **HTTP 403 (expired URL)**: Automatically triggers a refresh to get a fresh URL
-      - **Other errors**: Shows error UI with error message
+6. **AsyncImage** (Coil 3) loads the image:
+   - On success: Displays the image.
+   - On failure: Triggers `onError` callback:
+     - **HTTP 403 (expired URL)**: Automatically triggers a refresh to fetch a fresh URL.
+     - **Other errors**: Shows error UI with error message.
 
-This data flow uses a combination of WorkManager for background processing, StateFlow for reactive updates, and Compose for UI rendering.
+This data flow combines WorkManager for OS-optimized background scheduling, `Sub15MinRefreshTicker` for active-screen `< 15m` cadence, `StateFlow` for reactive updates, and Jetpack Compose + Circuit for UI rendering.
