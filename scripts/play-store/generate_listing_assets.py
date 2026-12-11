@@ -658,14 +658,251 @@ def build_tablet_slide_html(
 
 
 def build_feature_graphic_html(
-    fg_cfg: dict[str, Any], icon_uri: str, screenshot_uri: str
+    fg_cfg: dict[str, Any], icon_uri: str, screenshot_uris: list[str]
 ) -> str:
     theme = THEMES["dark"]
+    layout = fg_cfg.get("layout", "single_tablet")
     css = base_css(theme, 1024, 500)
     pills_html = "".join(
         f'<span class="fg-pill">{html.escape(p)}</span>'
         for p in fg_cfg.get("pills", [])
     )
+
+    if layout == "centered_spotlight":
+        return f"""<!doctype html>
+<html>
+<head><meta charset="utf-8"><style>
+{css}
+.canvas {{
+  position: relative;
+  width: 1024px;
+  height: 500px;
+  z-index: 2;
+  overflow: hidden;
+}}
+.grid-lines {{
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(239, 235, 228, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(239, 235, 228, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 50% 50%, black 28%, transparent 82%);
+  pointer-events: none;
+}}
+.spotlight-glow {{
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 640px;
+  height: 420px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse at center, rgba(248, 101, 75, 0.20) 0%, transparent 70%);
+  pointer-events: none;
+}}
+.spotlight-ring {{
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}}
+.ring-inner {{ width: 420px; height: 420px; border: 1px solid rgba(239, 235, 228, 0.06); }}
+.ring-outer {{ width: 660px; height: 660px; border: 1px solid rgba(239, 235, 228, 0.04); }}
+/* Strictly centered inside Google Play's 15% safe zone (x: 154..870, y: 76..424) */
+.spotlight-center {{
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 660px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  z-index: 5;
+}}
+.app-icon {{
+  width: 76px;
+  height: 76px;
+  border-radius: 19px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48), 0 0 0 1.5px rgba(239, 235, 228, 0.16);
+  margin-bottom: 16px;
+}}
+.eyebrow {{
+  font-size: 11px;
+  padding: 5px 12px;
+  gap: 6px;
+  letter-spacing: 0.1em;
+  margin-bottom: 12px;
+}}
+.eyebrow-dot {{ width: 5px; height: 5px; }}
+.title {{
+  font-size: 52px;
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.028em;
+  color: {theme['ink']};
+  margin-bottom: 10px;
+}}
+.subtitle {{
+  font-size: 19px;
+  font-weight: 380;
+  line-height: 1.35;
+  color: {theme['ink_sub']};
+  max-width: 580px;
+  margin-bottom: 18px;
+}}
+.pills {{
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}}
+.fg-pill {{
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(239, 235, 228, 0.08);
+  border: 1px solid rgba(239, 235, 228, 0.20);
+  color: #EFEBE4;
+  font-size: 12.5px;
+  font-weight: 520;
+  letter-spacing: 0.06em;
+}}
+</style></head>
+<body>
+  <div class="grain"></div>
+  <div class="canvas">
+    <div class="grid-lines"></div>
+    <div class="spotlight-glow"></div>
+    <div class="spotlight-ring ring-inner"></div>
+    <div class="spotlight-ring ring-outer"></div>
+    <div class="spotlight-center">
+      <img class="app-icon" src="{icon_uri}" alt="TRMNL icon" />
+      <div class="eyebrow"><span class="eyebrow-dot"></span>{html.escape(fg_cfg['eyebrow'])}</div>
+      <h1 class="title">{html.escape(fg_cfg['title'])}</h1>
+      <p class="subtitle">{html.escape(fg_cfg['subtitle'])}</p>
+      <div class="pills">{pills_html}</div>
+    </div>
+  </div>
+</body>
+</html>
+"""
+
+    if layout == "two_phone_staggered":
+        if len(screenshot_uris) != 2:
+            raise ValueError("feature_graphic layout 'two_phone_staggered' requires exactly 2 screenshot slots [front, back].")
+        front_uri, back_uri = screenshot_uris
+        device_css = """
+/* Two staggered crisp portrait phones on the right: larger front hero phone + higher back phone */
+.stagger-stage {
+  position: absolute; left: 528px; top: 0; width: 496px; height: 500px;
+}
+.stagger-phone {
+  position: absolute;
+  background: linear-gradient(145deg, #2E2A26 0%, #181614 100%);
+  border: 1.5px solid rgba(239, 235, 228, 0.20);
+  overflow: hidden;
+}
+.stagger-phone-screen {
+  width: 100%; height: 100%; overflow: hidden; background: #FFF;
+}
+.stagger-phone-screen img { display: block; width: 100%; height: auto; }
+.stagger-back {
+  left: 204px; top: 34px; width: 210px; height: 424px;
+  padding: 6px; border-radius: 26px;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.48);
+  transform: rotate(3.5deg); transform-origin: center center; z-index: 2;
+}
+.stagger-back .stagger-phone-screen { border-radius: 20px; }
+.stagger-front {
+  left: 24px; top: 92px; width: 222px; height: 446px;
+  padding: 7px; border-radius: 28px;
+  box-shadow: 0 32px 72px rgba(0, 0, 0, 0.68), 0 10px 26px rgba(0, 0, 0, 0.46);
+  transform: rotate(-2deg); transform-origin: center center; z-index: 4;
+}
+.stagger-front .stagger-phone-screen { border-radius: 21px; }
+"""
+        device_html = f"""
+    <div class="stagger-stage">
+      <div class="stagger-phone stagger-back"><div class="stagger-phone-screen"><img src="{back_uri}" alt="" /></div></div>
+      <div class="stagger-phone stagger-front"><div class="stagger-phone-screen"><img src="{front_uri}" alt="" /></div></div>
+    </div>"""
+    elif layout == "three_phone_fan":
+        if len(screenshot_uris) != 3:
+            raise ValueError("feature_graphic layout 'three_phone_fan' requires exactly 3 screenshot slots [left, center, right].")
+        left_uri, center_uri, right_uri = screenshot_uris
+        device_css = """
+/* Symmetric 3-phone V-fan on the right: upright hero center phone on top, two fanned phones tucked behind */
+.fan-stage {
+  position: absolute; left: 525px; top: 0; width: 499px; height: 500px;
+}
+.fan-phone {
+  position: absolute;
+  background: linear-gradient(145deg, #2E2A26 0%, #181614 100%);
+  border: 1.5px solid rgba(239, 235, 228, 0.20);
+  overflow: hidden;
+}
+.fan-phone-screen {
+  width: 100%; height: 100%; overflow: hidden; background: #FFF;
+}
+.fan-phone-screen img { display: block; width: 100%; height: auto; }
+.fan-left {
+  left: 44px; top: 108px; width: 176px; height: 390px;
+  padding: 6px; border-radius: 24px;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.48);
+  transform: rotate(-10deg); transform-origin: center center; z-index: 2;
+}
+.fan-left .fan-phone-screen { border-radius: 18px; }
+.fan-right {
+  left: 276px; top: 108px; width: 176px; height: 390px;
+  padding: 6px; border-radius: 24px;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.48);
+  transform: rotate(10deg); transform-origin: center center; z-index: 2;
+}
+.fan-right .fan-phone-screen { border-radius: 18px; }
+.fan-center {
+  left: 152px; top: 56px; width: 194px; height: 425px;
+  padding: 7px; border-radius: 26px;
+  box-shadow: 0 32px 70px rgba(0, 0, 0, 0.68), 0 10px 24px rgba(0, 0, 0, 0.48);
+  transform: rotate(0deg); z-index: 4;
+}
+.fan-center .fan-phone-screen { border-radius: 20px; }
+"""
+        device_html = f"""
+    <div class="fan-stage">
+      <div class="fan-phone fan-left"><div class="fan-phone-screen"><img src="{left_uri}" alt="" /></div></div>
+      <div class="fan-phone fan-right"><div class="fan-phone-screen"><img src="{right_uri}" alt="" /></div></div>
+      <div class="fan-phone fan-center"><div class="fan-phone-screen"><img src="{center_uri}" alt="" /></div></div>
+    </div>"""
+    else:
+        device_css = """
+/* Large angled device with focal content inside the safe zone and natural right-edge bleed */
+.device {
+  position: absolute;
+  left: 540px;
+  top: 64px;
+  width: 540px;
+  padding: 13px;
+  border-radius: 24px;
+  background: linear-gradient(145deg, #2E2A26 0%, #191715 100%);
+  border: 1.5px solid rgba(239, 235, 228, 0.20);
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.58), 0 10px 24px rgba(0, 0, 0, 0.42);
+  transform: rotate(-4deg);
+  z-index: 3;
+}
+.device img {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+}
+"""
+        device_html = f"""
+    <div class="device">
+      <img src="{screenshot_uris[0]}" alt="TRMNL ePaper display" />
+    </div>"""
+
     return f"""<!doctype html>
 <html>
 <head><meta charset="utf-8"><style>
@@ -693,8 +930,8 @@ def build_feature_graphic_html(
   left: 152px;
   top: 50%;
   transform: translateY(-50%);
-  width: 368px;
-  z-index: 4;
+  width: 356px;
+  z-index: 5;
 }}
 .brand {{
   display: flex;
@@ -747,25 +984,7 @@ def build_feature_graphic_html(
   font-weight: 520;
   letter-spacing: 0.06em;
 }}
-/* Large angled device with focal content inside the safe zone and natural right-edge bleed */
-.device {{
-  position: absolute;
-  left: 540px;
-  top: 64px;
-  width: 540px;
-  padding: 13px;
-  border-radius: 24px;
-  background: linear-gradient(145deg, #2E2A26 0%, #191715 100%);
-  border: 1.5px solid rgba(239, 235, 228, 0.20);
-  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.58), 0 10px 24px rgba(0, 0, 0, 0.42);
-  transform: rotate(-4deg);
-  z-index: 3;
-}}
-.device img {{
-  display: block;
-  width: 100%;
-  border-radius: 12px;
-}}
+{device_css}
 </style></head>
 <body>
   <div class="grain"></div>
@@ -780,9 +999,7 @@ def build_feature_graphic_html(
       <p class="subtitle">{html.escape(fg_cfg['subtitle'])}</p>
       <div class="pills">{pills_html}</div>
     </div>
-    <div class="device">
-      <img src="{screenshot_uri}" alt="TRMNL ePaper display" />
-    </div>
+    {device_html}
   </div>
 </body>
 </html>
@@ -1031,7 +1248,7 @@ def build_readme_banner_html(
 def build_preview_grid(
     phone_files: list[Path],
     tablet_files: list[Path],
-    feature_graphic: Path,
+    feature_graphics: list[Path],
     out_path: Path,
 ) -> None:
     """Create a visual contact sheet mimicking Google Play's layout."""
@@ -1040,17 +1257,28 @@ def build_preview_grid(
 
     # Row 1: 6 phone slides (scaled to 220x391)
     p_w, p_h = 220, 391
-    row1_w = len(phone_files) * p_w + (len(phone_files) - 1) * gap
+    row1_w = len(phone_files) * p_w + max(0, len(phone_files) - 1) * gap
 
     # Row 2: 5 tablet slides (scaled to 268x168)
     t_w, t_h = 268, 168
-    row2_w = len(tablet_files) * t_w + (len(tablet_files) - 1) * gap
+    row2_w = len(tablet_files) * t_w + max(0, len(tablet_files) - 1) * gap
 
-    # Row 3: Feature graphic (scaled to 614x300)
+    # Row 3: Feature graphics in a 2-column grid (scaled to 614x300)
     fg_w, fg_h = 614, 300
+    fg_cols = min(2, len(feature_graphics)) if feature_graphics else 0
+    fg_rows = (len(feature_graphics) + fg_cols - 1) // fg_cols if fg_cols else 0
+    fg_label_h = 28
+    fg_row_gap = 20
+    row3_w = fg_cols * fg_w + max(0, fg_cols - 1) * gap
 
-    total_w = max(row1_w, row2_w, fg_w) + pad * 2
-    total_h = pad + 34 + p_h + 44 + 34 + t_h + 44 + 34 + fg_h + pad
+    total_w = max(row1_w, row2_w, row3_w) + pad * 2
+    total_h = (
+        pad
+        + 34 + p_h + 44
+        + 34 + t_h + 44
+        + 34 + fg_rows * (fg_h + fg_label_h) + max(0, fg_rows - 1) * fg_row_gap
+        + pad
+    )
 
     sheet = Image.new("RGB", (total_w, total_h), (255, 255, 255))
     draw = ImageDraw.Draw(sheet)
@@ -1070,10 +1298,16 @@ def build_preview_grid(
         sheet.paste(im, (pad + i * (t_w + gap), y))
     y += t_h + 44
 
-    draw.text((pad, y), "FEATURE GRAPHIC (1024x500)", fill=(34, 32, 30))
+    draw.text((pad, y), "FEATURE GRAPHIC VARIANTS (1024x500) - Pick your favorite for Play Console", fill=(34, 32, 30))
     y += 34
-    fg_im = Image.open(feature_graphic).resize((fg_w, fg_h), Image.Resampling.LANCZOS)
-    sheet.paste(fg_im, (pad, y))
+    for i, fg_path in enumerate(feature_graphics):
+        col = i % fg_cols
+        row = i // fg_cols
+        x = pad + col * (fg_w + gap)
+        fy = y + row * (fg_h + fg_label_h + fg_row_gap)
+        fg_im = Image.open(fg_path).resize((fg_w, fg_h), Image.Resampling.LANCZOS)
+        sheet.paste(fg_im, (x, fy))
+        draw.text((x, fy + fg_h + 8), fg_path.name, fill=(80, 80, 80))
 
     sheet.save(out_path, "PNG", optimize=True)
 
@@ -1172,16 +1406,34 @@ def main() -> None:
             tablet_files.append(out_png)
             print(f"  ✓ {out_png.relative_to(REPO_ROOT)}")
 
-        # 4. Feature Graphic (1024x500)
-        fg_cfg = cfg["feature_graphic"]
-        fg_html = build_feature_graphic_html(
-            fg_cfg,
-            icon_uri,
-            get_screenshot_uri(fg_cfg["slot"], "tablet_fullscreen"),
-        )
-        fg_png = out_dir / "feature-graphic.png"
-        render_html_to_png(chrome_bin, fg_html, 1024, 500, fg_png, tmp_dir, scale=2)
-        print(f"  ✓ {fg_png.relative_to(REPO_ROOT)}")
+        # 4. Feature Graphic Variants (1024x500)
+        fg_files: list[Path] = []
+        fg_configs: list[dict[str, Any]] = []
+        if "feature_graphic_variants" in cfg:
+            fg_configs.extend(cfg["feature_graphic_variants"])
+        elif "feature_graphic" in cfg:
+            fg_configs.append(cfg["feature_graphic"])
+
+        for fg_cfg in fg_configs:
+            fg_layout = fg_cfg.get("layout", "single_tablet")
+            default_name = (
+                f"feature-graphic-{fg_layout.replace('_', '-')}.png"
+                if len(fg_configs) > 1
+                else "feature-graphic.png"
+            )
+            fg_png = out_dir / fg_cfg.get("filename", default_name)
+            if fg_layout == "centered_spotlight":
+                fg_uris: list[str] = []
+            elif fg_layout in ("three_phone_fan", "two_phone_staggered"):
+                fg_crop = fg_cfg.get("crop_mode", "phone")
+                fg_uris = [get_screenshot_uri(s, fg_crop) for s in fg_cfg["slots"]]
+            else:
+                fg_crop = fg_cfg.get("crop_mode", "tablet_fullscreen")
+                fg_uris = [get_screenshot_uri(fg_cfg["slot"], fg_crop)]
+            fg_html = build_feature_graphic_html(fg_cfg, icon_uri, fg_uris)
+            render_html_to_png(chrome_bin, fg_html, 1024, 500, fg_png, tmp_dir, scale=2)
+            fg_files.append(fg_png)
+            print(f"  ✓ {fg_png.relative_to(REPO_ROOT)}")
 
         # 4b. Optional GitHub README Hero Banners (1800x600 dark & light)
         banner_cfg = cfg.get("readme_banner")
@@ -1214,7 +1466,7 @@ def main() -> None:
 
         # 5. Preview Contact Sheet
         preview_png = out_dir / "preview-grid.png"
-        build_preview_grid(phone_files, tablet_files, fg_png, preview_png)
+        build_preview_grid(phone_files, tablet_files, fg_files, preview_png)
         print(f"  ✓ {preview_png.relative_to(REPO_ROOT)}")
 
     print("\nDone! Inspect preview-grid.png to review all assets.")

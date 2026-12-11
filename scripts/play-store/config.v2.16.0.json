@@ -113,13 +113,46 @@
       "crop_mode": "tablet"
     }
   ],
-  "feature_graphic": {
-    "eyebrow": "ANDROID · TABLET · EPAPER",
-    "title": "TRMNL Display",
-    "subtitle": "Calm ePaper dashboards on any Android screen.",
-    "pills": ["TRMNL", "BYOD", "BYOS"],
-    "slot": "tablet_dashboard_primary"
-  },
+  "feature_graphic_variants": [
+    {
+      "filename": "feature-graphic-single-tablet.png",
+      "layout": "single_tablet",
+      "eyebrow": "ANDROID · TABLET · EPAPER",
+      "title": "TRMNL Display",
+      "subtitle": "Calm ePaper dashboards on any Android screen.",
+      "pills": ["TRMNL", "BYOD", "BYOS"],
+      "slot": "tablet_dashboard_primary",
+      "crop_mode": "tablet_fullscreen"
+    },
+    {
+      "filename": "feature-graphic-three-phone-fan.png",
+      "layout": "three_phone_fan",
+      "eyebrow": "ANDROID · TABLET · EPAPER",
+      "title": "TRMNL Display",
+      "subtitle": "Calm ePaper dashboards on any Android screen.",
+      "pills": ["TRMNL", "BYOD", "BYOS"],
+      "slots": ["phone_refresh_schedule", "phone_config_byos", "phone_refresh_logs"],
+      "crop_mode": "phone"
+    },
+    {
+      "filename": "feature-graphic-two-phone-staggered.png",
+      "layout": "two_phone_staggered",
+      "eyebrow": "ANDROID · TABLET · EPAPER",
+      "title": "TRMNL Display",
+      "subtitle": "Calm ePaper dashboards on any Android screen.",
+      "pills": ["TRMNL", "BYOD", "BYOS"],
+      "slots": ["phone_config_byos", "phone_refresh_schedule"],
+      "crop_mode": "phone"
+    },
+    {
+      "filename": "feature-graphic-centered-spotlight.png",
+      "layout": "centered_spotlight",
+      "eyebrow": "ANDROID · TABLET · EPAPER",
+      "title": "TRMNL Display",
+      "subtitle": "Calm ePaper dashboards on any Android screen.",
+      "pills": ["TRMNL", "BYOD", "BYOS"]
+    }
+  ],
   "readme_banner": {
     "output_path_dark": "project-resources/gh-banner/readme-banner-dark.png",
     "output_path_light": "project-resources/gh-banner/readme-banner-light.png",
