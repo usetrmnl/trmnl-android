@@ -687,21 +687,14 @@ def build_feature_graphic_html(
   mask-image: radial-gradient(ellipse at 50% 50%, black 35%, transparent 88%);
   pointer-events: none;
 }}
-/* Google Play Feature Graphic 15% safe zone: x=154..870 (716px), y=76..424 (348px) */
-.safe-zone {{
-  position: absolute;
-  left: 154px;
-  top: 76px;
-  width: 716px;
-  height: 348px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 28px;
-}}
+/* Keep brand logo, title, slogan & pills strictly inside Google Play's 15% safe zone (x>=154, y=76..424) */
 .left {{
-  width: 344px;
-  flex-shrink: 0;
+  position: absolute;
+  left: 152px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 368px;
+  z-index: 4;
 }}
 .brand {{
   display: flex;
@@ -710,14 +703,14 @@ def build_feature_graphic_html(
   margin-bottom: 16px;
 }}
 .app-icon {{
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.38);
 }}
 .eyebrow {{
-  font-size: 10.5px;
-  padding: 5px 11px;
+  font-size: 11px;
+  padding: 5px 12px;
   gap: 6px;
   letter-spacing: 0.1em;
 }}
@@ -726,74 +719,69 @@ def build_feature_graphic_html(
   height: 5px;
 }}
 .title {{
-  font-size: 42px;
+  font-size: 46px;
   font-weight: 470;
-  line-height: 1.06;
+  line-height: 1.05;
   letter-spacing: -0.025em;
   color: {theme['ink']};
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }}
 .subtitle {{
-  font-size: 16.5px;
+  font-size: 18px;
   font-weight: 370;
-  line-height: 1.4;
+  line-height: 1.38;
   color: {theme['ink_sub']};
-  margin-bottom: 18px;
+  margin-bottom: 20px;
 }}
 .pills {{
   display: flex;
   gap: 8px;
 }}
 .fg-pill {{
-  padding: 5px 13px;
+  padding: 6px 14px;
   border-radius: 999px;
   background: rgba(239, 235, 228, 0.08);
   border: 1px solid rgba(239, 235, 228, 0.20);
   color: #EFEBE4;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 520;
   letter-spacing: 0.06em;
 }}
-.device-wrap {{
-  width: 344px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}}
+/* Large angled device with focal content inside the safe zone and natural right-edge bleed */
 .device {{
-  width: 332px;
-  padding: 9px;
-  border-radius: 18px;
+  position: absolute;
+  left: 540px;
+  top: 64px;
+  width: 540px;
+  padding: 13px;
+  border-radius: 24px;
   background: linear-gradient(145deg, #2E2A26 0%, #191715 100%);
   border: 1.5px solid rgba(239, 235, 228, 0.20);
-  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.58), 0 8px 18px rgba(0, 0, 0, 0.4);
-  transform: rotate(-2deg);
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.58), 0 10px 24px rgba(0, 0, 0, 0.42);
+  transform: rotate(-4deg);
+  z-index: 3;
 }}
 .device img {{
   display: block;
   width: 100%;
-  border-radius: 10px;
+  border-radius: 12px;
 }}
 </style></head>
 <body>
   <div class="grain"></div>
   <div class="canvas">
     <div class="grid-lines"></div>
-    <div class="safe-zone">
-      <div class="left">
-        <div class="brand">
-          <img class="app-icon" src="{icon_uri}" alt="TRMNL icon" />
-          <div class="eyebrow"><span class="eyebrow-dot"></span>{html.escape(fg_cfg['eyebrow'])}</div>
-        </div>
-        <h1 class="title">{html.escape(fg_cfg['title'])}</h1>
-        <p class="subtitle">{html.escape(fg_cfg['subtitle'])}</p>
-        <div class="pills">{pills_html}</div>
+    <div class="left">
+      <div class="brand">
+        <img class="app-icon" src="{icon_uri}" alt="TRMNL icon" />
+        <div class="eyebrow"><span class="eyebrow-dot"></span>{html.escape(fg_cfg['eyebrow'])}</div>
       </div>
-      <div class="device-wrap">
-        <div class="device">
-          <img src="{screenshot_uri}" alt="TRMNL ePaper display" />
-        </div>
-      </div>
+      <h1 class="title">{html.escape(fg_cfg['title'])}</h1>
+      <p class="subtitle">{html.escape(fg_cfg['subtitle'])}</p>
+      <div class="pills">{pills_html}</div>
+    </div>
+    <div class="device">
+      <img src="{screenshot_uri}" alt="TRMNL ePaper display" />
     </div>
   </div>
 </body>
