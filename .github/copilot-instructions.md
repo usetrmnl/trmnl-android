@@ -4,11 +4,11 @@ This document provides essential information for GitHub Copilot agents working o
 
 ## Repository Overview
 
-**TRMNL Android** is a native Android application that displays TRMNL e-ink device content on Android phones, tablets, and e-ink displays. The app connects to TRMNL or BYOS (Bring Your Own Server) APIs, fetches display images periodically, and renders them on the device screen.
+**TRMNL Android** is a native Android application that displays TRMNL ePaper content on Android phones, tablets, and ePaper displays. The app connects to TRMNL or BYOS (Build Your Own Server) APIs, fetches display images periodically, and renders them on the device screen.
 
 **Key Statistics:**
-- Language: Kotlin (100%)
-- Build System: Gradle 9.4.1 (AGP 9.2.0)
+- Language: Kotlin 2.4.10 (100%)
+- Build System: Gradle 9.5.0 (AGP 9.3.1)
 - Min SDK: 28 (Android 9.0 Pie)
 - Target SDK: 37 (Android 17.0)
 - Architecture: Modern Android with Jetpack Compose, Circuit UDF, Metro DI
@@ -56,9 +56,9 @@ This document provides essential information for GitHub Copilot agents working o
 ## Environment Requirements
 
 - **JDK Version:** 21 (OpenJDK 21 - Temurin distribution recommended)
-- **Gradle:** 9.4.1 (via wrapper, do NOT install manually)
+- **Gradle:** 9.5.0 (via wrapper, do NOT install manually)
 - **Android SDK:** Compile SDK 37
-- **Build Tools:** Managed by Gradle plugin (AGP 9.2.0)
+- **Build Tools:** Managed by Gradle plugin (AGP 9.3.1)
 
 **IMPORTANT:** Always use `./gradlew` (Gradle wrapper) - NEVER use a system-installed gradle.
 
@@ -73,9 +73,10 @@ app/src/main/java/ink/trmnl/android/
 ├── di/                          # Metro dependency injection modules
 ├── model/                       # Data models (TrmnlDeviceConfig, etc.)
 ├── network/                     # Retrofit API service, response models
+├── review/                      # Google Play In-App Review manager & eligibility tracking
 ├── ui/                          # Jetpack Compose screens (Circuit UDF)
 ├── util/                        # Utilities (InputValidator, etc.)
-└── work/                        # WorkManager background refresh logic
+└── work/                        # WorkManager & Sub15MinRefreshTicker refresh logic
 ```
 
 ### Key Configuration Files
@@ -97,13 +98,15 @@ app/src/main/java/ink/trmnl/android/
 - **State Management:** Circuit's presenter pattern with `@CircuitInject`
 
 ### Main Features & Screens
-- `TrmnlMirrorDisplayScreen` - Main display showing TRMNL image
-- `AppSettingsScreen` - Configuration (API token, server URL)
-- `AppInfoScreen` - App info and external links
-- `DisplayRefreshLogScreen` - Refresh history/logs
+- `TrmnlMirrorDisplayScreen` - Main display showing TRMNL image + overlay controls
+- `AppSettingsScreen` - Configuration (API token, server URL, refresh schedule)
+- `DeviceModelSelectorScreen` - Device model selection for BYOD/BYOS
+- `AppInfoScreen` - App info, Play Store rating link, and external links
+- `DisplayRefreshLogScreen` - Refresh history/logs & HTTP response inspector
 - `TrmnlImageRefreshWorker` - Background image refresh job
 - `TrmnlWorkScheduler` - Manages WorkManager scheduling
 - `Sub15MinRefreshTicker` - Lifecycle-scoped foreground ticker for sub-15-minute active display refreshes
+- `InAppReviewManager` / `PlayInAppReviewManager` - Non-intrusive Google Play In-App Review prompt for active, configured users
 
 ## CI/CD Workflows
 
@@ -119,13 +122,16 @@ All workflows are in `.github/workflows/`:
    - Commands: `./gradlew lintDebug` then `./gradlew assembleDebug`
    - Additional validation after merge
 
-3. **android-release.yml** (Release Builds)
+3. **kover.yml** (Code Coverage)
+   - Generates Kover coverage reports and uploads to Codecov
+
+4. **android-release.yml** (Release Builds)
    - Triggers: Pushes to main, manual, GitHub releases
    - Builds signed release APK and AAB
    - Requires: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` secrets
    - Attaches APK and AAB to GitHub releases automatically
 
-4. **version-management.yml** (Version Bumping)
+5. **version-management.yml** (Version Bumping)
    - Manual workflow for updating app version
    - Updates: `app/build.gradle.kts`, changelogs
    - Run `./scripts/show_version_info.sh` locally to get current version
@@ -237,6 +243,6 @@ gradle/                # Gradle wrapper JARs and version catalogs
 .idea/                 # Android Studio settings
 keystore/              # Debug and release keystores
 fastlane/              # Fastlane configuration for app store
-project-resources/     # Design assets, PRD documents
-scripts/               # Utility scripts (version info)
+project-resources/     # Design assets, screenshots, banners, diagrams, PRD documents
+scripts/               # Utility scripts (version info, Play Store & README asset generator)
 ```
