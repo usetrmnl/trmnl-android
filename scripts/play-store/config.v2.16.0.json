@@ -9,8 +9,8 @@
     "tablet_fullscreen": { "top": 0.0, "bottom": 0.0 }
   },
   "screenshots": {
-    "tablet_dashboard_primary": "project-resources/screenshots/tablet-pixel-2026.12.10-v2.16.0/14_dashboard_weather.png",
-    "tablet_dashboard_secondary": "project-resources/screenshots/tablet-pixel-2026.12.10-v2.16.0/08_dashboard_secondary.png",
+    "tablet_dashboard_primary": "project-resources/screenshots/tablet-pixel-2026.12.10-v2.16.0/08_dashboard_secondary.png",
+    "tablet_dashboard_secondary": "project-resources/screenshots/tablet-pixel-2026.12.10-v2.16.0/06_dashboard_primary.png",
     "tablet_config_byos": "project-resources/screenshots/tablet-pixel-2026.12.10-v2.16.0/03_config_byos.png",
     "tablet_refresh_schedule": "project-resources/screenshots/tablet-pixel-2026.12.10-v2.16.0/09_refresh_schedule.png",
     "tablet_refresh_logs": "project-resources/screenshots/tablet-pixel-2026.12.10-v2.16.0/10_refresh_logs.png",
