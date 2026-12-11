@@ -677,94 +677,123 @@ def build_feature_graphic_html(
   z-index: 2;
   overflow: hidden;
 }}
-.left {{
+.grid-lines {{
   position: absolute;
-  left: 52px;
-  top: 56px;
-  width: 470px;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(239, 235, 228, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(239, 235, 228, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 50% 50%, black 35%, transparent 88%);
+  pointer-events: none;
+}}
+/* Google Play Feature Graphic 15% safe zone: x=154..870 (716px), y=76..424 (348px) */
+.safe-zone {{
+  position: absolute;
+  left: 154px;
+  top: 76px;
+  width: 716px;
+  height: 348px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+}}
+.left {{
+  width: 344px;
+  flex-shrink: 0;
 }}
 .brand {{
   display: flex;
   align-items: center;
-  gap: 16px;
-  margin-bottom: 22px;
+  gap: 12px;
+  margin-bottom: 16px;
 }}
 .app-icon {{
-  width: 64px;
-  height: 64px;
-  border-radius: 15px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.38);
 }}
 .eyebrow {{
-  font-size: 13px;
-  padding: 6px 14px;
-  gap: 7px;
+  font-size: 10.5px;
+  padding: 5px 11px;
+  gap: 6px;
+  letter-spacing: 0.1em;
 }}
 .eyebrow-dot {{
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }}
 .title {{
-  font-size: 56px;
-  font-weight: 460;
-  line-height: 1.04;
+  font-size: 42px;
+  font-weight: 470;
+  line-height: 1.06;
   letter-spacing: -0.025em;
   color: {theme['ink']};
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }}
 .subtitle {{
-  font-size: 21px;
-  font-weight: 360;
-  line-height: 1.38;
+  font-size: 16.5px;
+  font-weight: 370;
+  line-height: 1.4;
   color: {theme['ink_sub']};
-  margin-bottom: 26px;
+  margin-bottom: 18px;
 }}
 .pills {{
   display: flex;
-  gap: 10px;
+  gap: 8px;
 }}
 .fg-pill {{
-  padding: 7px 16px;
+  padding: 5px 13px;
   border-radius: 999px;
   background: rgba(239, 235, 228, 0.08);
-  border: 1px solid rgba(239, 235, 228, 0.18);
+  border: 1px solid rgba(239, 235, 228, 0.20);
   color: #EFEBE4;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 520;
   letter-spacing: 0.06em;
 }}
+.device-wrap {{
+  width: 344px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}}
 .device {{
-  position: absolute;
-  left: 538px;
-  top: 54px;
-  width: 556px;
-  padding: 13px;
-  border-radius: 24px;
+  width: 332px;
+  padding: 9px;
+  border-radius: 18px;
   background: linear-gradient(145deg, #2E2A26 0%, #191715 100%);
-  border: 1.5px solid rgba(239, 235, 228, 0.18);
-  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.58);
-  transform: rotate(-4.5deg);
+  border: 1.5px solid rgba(239, 235, 228, 0.20);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.58), 0 8px 18px rgba(0, 0, 0, 0.4);
+  transform: rotate(-2deg);
 }}
 .device img {{
   display: block;
   width: 100%;
-  border-radius: 12px;
+  border-radius: 10px;
 }}
 </style></head>
 <body>
   <div class="grain"></div>
   <div class="canvas">
-    <div class="left">
-      <div class="brand">
-        <img class="app-icon" src="{icon_uri}" alt="TRMNL icon" />
-        <div class="eyebrow"><span class="eyebrow-dot"></span>{html.escape(fg_cfg['eyebrow'])}</div>
+    <div class="grid-lines"></div>
+    <div class="safe-zone">
+      <div class="left">
+        <div class="brand">
+          <img class="app-icon" src="{icon_uri}" alt="TRMNL icon" />
+          <div class="eyebrow"><span class="eyebrow-dot"></span>{html.escape(fg_cfg['eyebrow'])}</div>
+        </div>
+        <h1 class="title">{html.escape(fg_cfg['title'])}</h1>
+        <p class="subtitle">{html.escape(fg_cfg['subtitle'])}</p>
+        <div class="pills">{pills_html}</div>
       </div>
-      <h1 class="title">{html.escape(fg_cfg['title'])}</h1>
-      <p class="subtitle">{html.escape(fg_cfg['subtitle'])}</p>
-      <div class="pills">{pills_html}</div>
-    </div>
-    <div class="device">
-      <img src="{screenshot_uri}" alt="TRMNL ePaper display" />
+      <div class="device-wrap">
+        <div class="device">
+          <img src="{screenshot_uri}" alt="TRMNL ePaper display" />
+        </div>
+      </div>
     </div>
   </div>
 </body>
@@ -1163,7 +1192,7 @@ def main() -> None:
             get_screenshot_uri(fg_cfg["slot"], "tablet_fullscreen"),
         )
         fg_png = out_dir / "feature-graphic.png"
-        render_html_to_png(chrome_bin, fg_html, 1024, 500, fg_png, tmp_dir)
+        render_html_to_png(chrome_bin, fg_html, 1024, 500, fg_png, tmp_dir, scale=2)
         print(f"  ✓ {fg_png.relative_to(REPO_ROOT)}")
 
         # 4b. Optional GitHub README Hero Banners (1800x600 dark & light)
