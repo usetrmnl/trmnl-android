@@ -90,9 +90,9 @@ All grounds include a subtle 3.5%–5% opacity SVG fractal-noise paper grain ove
 | **5** | `05_tablet_logs.png` | Clay `#CCA28F` | `REFRESH HISTORY` | *"Inspect every sync & response."* | `tablet_refresh_logs` |
 
 ### 4.3 Feature Graphic (`1024 × 500`)
-- Dark `#27231F` ground with subtle paper grain and `#F8654B` accent bar.
-- Left: TRMNL app icon + **"TRMNL Display"** wordmark + *"ePaper dashboards on any Android screen."*
-- Right: Angled framed TRMNL dashboard screen (`tablet_dashboard_primary`).
+- Dark `#27231F` ground with subtle paper grain, architectural grid, and `#F8654B` radial glow (full-bleed `1024 × 500`).
+- **Google Play 15% Safe Zone Compliance:** Brand logo, `"TRMNL Display"` wordmark, subtitle, and pills are positioned strictly inside the center safe zone (`x >= 154`, `y: 76..424`) so text and branding are never clipped, while the large angled ePaper device places its focal content inside the safe zone and bleeds naturally off the right edge.
+- Rendered at `2x` supersampling (`2048 × 1000` → Lanczos downsample to `1024 × 500`).
 
 ---
 

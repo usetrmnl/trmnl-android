@@ -677,73 +677,89 @@ def build_feature_graphic_html(
   z-index: 2;
   overflow: hidden;
 }}
+.grid-lines {{
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(239, 235, 228, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(239, 235, 228, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 50% 50%, black 35%, transparent 88%);
+  pointer-events: none;
+}}
+/* Keep brand logo, title, slogan & pills strictly inside Google Play's 15% safe zone (x>=154, y=76..424) */
 .left {{
   position: absolute;
-  left: 52px;
-  top: 56px;
-  width: 470px;
+  left: 152px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 368px;
+  z-index: 4;
 }}
 .brand {{
   display: flex;
   align-items: center;
-  gap: 16px;
-  margin-bottom: 22px;
+  gap: 12px;
+  margin-bottom: 16px;
 }}
 .app-icon {{
-  width: 64px;
-  height: 64px;
-  border-radius: 15px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.38);
 }}
 .eyebrow {{
-  font-size: 13px;
-  padding: 6px 14px;
-  gap: 7px;
+  font-size: 11px;
+  padding: 5px 12px;
+  gap: 6px;
+  letter-spacing: 0.1em;
 }}
 .eyebrow-dot {{
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }}
 .title {{
-  font-size: 56px;
-  font-weight: 460;
-  line-height: 1.04;
+  font-size: 46px;
+  font-weight: 470;
+  line-height: 1.05;
   letter-spacing: -0.025em;
   color: {theme['ink']};
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }}
 .subtitle {{
-  font-size: 21px;
-  font-weight: 360;
+  font-size: 18px;
+  font-weight: 370;
   line-height: 1.38;
   color: {theme['ink_sub']};
-  margin-bottom: 26px;
+  margin-bottom: 20px;
 }}
 .pills {{
   display: flex;
-  gap: 10px;
+  gap: 8px;
 }}
 .fg-pill {{
-  padding: 7px 16px;
+  padding: 6px 14px;
   border-radius: 999px;
   background: rgba(239, 235, 228, 0.08);
-  border: 1px solid rgba(239, 235, 228, 0.18);
+  border: 1px solid rgba(239, 235, 228, 0.20);
   color: #EFEBE4;
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 520;
   letter-spacing: 0.06em;
 }}
+/* Large angled device with focal content inside the safe zone and natural right-edge bleed */
 .device {{
   position: absolute;
-  left: 538px;
-  top: 54px;
-  width: 556px;
+  left: 540px;
+  top: 64px;
+  width: 540px;
   padding: 13px;
   border-radius: 24px;
   background: linear-gradient(145deg, #2E2A26 0%, #191715 100%);
-  border: 1.5px solid rgba(239, 235, 228, 0.18);
-  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.58);
-  transform: rotate(-4.5deg);
+  border: 1.5px solid rgba(239, 235, 228, 0.20);
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.58), 0 10px 24px rgba(0, 0, 0, 0.42);
+  transform: rotate(-4deg);
+  z-index: 3;
 }}
 .device img {{
   display: block;
@@ -754,6 +770,7 @@ def build_feature_graphic_html(
 <body>
   <div class="grain"></div>
   <div class="canvas">
+    <div class="grid-lines"></div>
     <div class="left">
       <div class="brand">
         <img class="app-icon" src="{icon_uri}" alt="TRMNL icon" />
@@ -1163,7 +1180,7 @@ def main() -> None:
             get_screenshot_uri(fg_cfg["slot"], "tablet_fullscreen"),
         )
         fg_png = out_dir / "feature-graphic.png"
-        render_html_to_png(chrome_bin, fg_html, 1024, 500, fg_png, tmp_dir)
+        render_html_to_png(chrome_bin, fg_html, 1024, 500, fg_png, tmp_dir, scale=2)
         print(f"  ✓ {fg_png.relative_to(REPO_ROOT)}")
 
         # 4b. Optional GitHub README Hero Banners (1800x600 dark & light)
