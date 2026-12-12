@@ -1465,7 +1465,7 @@ def build_readme_banner_html(
 
 def build_preview_grid(
     phone_files: list[Path],
-    tablet_files: list[Path],
+    tablet_groups: list[tuple[str, list[Path]]],
     feature_graphics: list[Path],
     out_path: Path,
 ) -> None:
@@ -1477,11 +1477,14 @@ def build_preview_grid(
     p_w, p_h = 220, 391
     row1_w = len(phone_files) * p_w + max(0, len(phone_files) - 1) * gap
 
-    # Row 2: 5 tablet slides (scaled to 268x168)
+    # Row 2+: 5 tablet slides per layout variant (scaled to 268x168)
     t_w, t_h = 268, 168
-    row2_w = len(tablet_files) * t_w + max(0, len(tablet_files) - 1) * gap
+    max_tablet_row_w = max(
+        (len(files) * t_w + max(0, len(files) - 1) * gap for _, files in tablet_groups if files),
+        default=0,
+    )
 
-    # Row 3: Feature graphics in a 2-column grid (scaled to 614x300)
+    # Bottom: Feature graphics in a 2-column grid (scaled to 614x300)
     fg_w, fg_h = 614, 300
     fg_cols = min(2, len(feature_graphics)) if feature_graphics else 0
     fg_rows = (len(feature_graphics) + fg_cols - 1) // fg_cols if fg_cols else 0
@@ -1489,11 +1492,12 @@ def build_preview_grid(
     fg_row_gap = 20
     row3_w = fg_cols * fg_w + max(0, fg_cols - 1) * gap
 
-    total_w = max(row1_w, row2_w, row3_w) + pad * 2
+    total_w = max(row1_w, max_tablet_row_w, row3_w) + pad * 2
+    tablet_section_h = sum(34 + t_h + 44 for _, files in tablet_groups if files)
     total_h = (
         pad
         + 34 + p_h + 44
-        + 34 + t_h + 44
+        + tablet_section_h
         + 34 + fg_rows * (fg_h + fg_label_h) + max(0, fg_rows - 1) * fg_row_gap
         + pad
     )
@@ -1509,12 +1513,15 @@ def build_preview_grid(
         sheet.paste(im, (pad + i * (p_w + gap), y))
     y += p_h + 44
 
-    draw.text((pad, y), "10-INCH TABLET GALLERY (1920x1200)", fill=(34, 32, 30))
-    y += 34
-    for i, tf in enumerate(tablet_files):
-        im = Image.open(tf).resize((t_w, t_h), Image.Resampling.LANCZOS)
-        sheet.paste(im, (pad + i * (t_w + gap), y))
-    y += t_h + 44
+    for label, t_files in tablet_groups:
+        if not t_files:
+            continue
+        draw.text((pad, y), label, fill=(34, 32, 30))
+        y += 34
+        for i, tf in enumerate(t_files):
+            im = Image.open(tf).resize((t_w, t_h), Image.Resampling.LANCZOS)
+            sheet.paste(im, (pad + i * (t_w + gap), y))
+        y += t_h + 44
 
     draw.text((pad, y), "FEATURE GRAPHIC VARIANTS (1024x500) - Pick your favorite for Play Console", fill=(34, 32, 30))
     y += 34
@@ -1609,20 +1616,32 @@ def main() -> None:
             phone_files.append(out_png)
             print(f"  ✓ {out_png.relative_to(REPO_ROOT)}")
 
-        # 3. 10-Inch Tablet Slides
-        tablet_files: list[Path] = []
-        for idx, slide in enumerate(cfg["tablet_slides"]):
-            crop_mode = slide.get("crop_mode", "tablet")
-            slide_html = build_tablet_slide_html(
-                slide,
-                get_screenshot_uri(slide["slot"], crop_mode),
-                icon_uri,
-                show_icon=(idx == 0),
+        # 3. 10-Inch Tablet Slides (both top_header & side_by_side variants by default)
+        tablet_groups: list[tuple[str, list[Path]]] = []
+        tablet_layouts = cfg.get("tablet_layouts", ["top_header", "side_by_side"])
+        multi_tablet_layouts = len(tablet_layouts) > 1
+        for t_layout in tablet_layouts:
+            prefix = f"{t_layout.replace('_', '-')}_" if multi_tablet_layouts else ""
+            group_files: list[Path] = []
+            for idx, slide in enumerate(cfg["tablet_slides"]):
+                crop_mode = slide.get("crop_mode", "tablet")
+                slide_with_layout = {**slide, "layout": t_layout}
+                slide_html = build_tablet_slide_html(
+                    slide_with_layout,
+                    get_screenshot_uri(slide["slot"], crop_mode),
+                    icon_uri,
+                    show_icon=(idx == 0),
+                )
+                out_png = tablet_dir / f"{prefix}{slide['filename']}"
+                render_html_to_png(chrome_bin, slide_html, 1920, 1200, out_png, tmp_dir)
+                group_files.append(out_png)
+                print(f"  ✓ {out_png.relative_to(REPO_ROOT)}")
+            label = (
+                f"10-INCH TABLET GALLERY - {t_layout.replace('_', ' ').upper()} (1920x1200) - prefix: {prefix}"
+                if multi_tablet_layouts
+                else "10-INCH TABLET GALLERY (1920x1200)"
             )
-            out_png = tablet_dir / slide["filename"]
-            render_html_to_png(chrome_bin, slide_html, 1920, 1200, out_png, tmp_dir)
-            tablet_files.append(out_png)
-            print(f"  ✓ {out_png.relative_to(REPO_ROOT)}")
+            tablet_groups.append((label, group_files))
 
         # 4. Feature Graphic Variants (1024x500)
         fg_files: list[Path] = []
@@ -1684,7 +1703,7 @@ def main() -> None:
 
         # 5. Preview Contact Sheet
         preview_png = out_dir / "preview-grid.png"
-        build_preview_grid(phone_files, tablet_files, fg_files, preview_png)
+        build_preview_grid(phone_files, tablet_groups, fg_files, preview_png)
         print(f"  ✓ {preview_png.relative_to(REPO_ROOT)}")
 
     print("\nDone! Inspect preview-grid.png to review all assets.")

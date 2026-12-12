@@ -66,6 +66,7 @@
       "slot": "phone_refresh_logs"
     }
   ],
+  "tablet_layouts": ["top_header", "side_by_side"],
   "tablet_slides": [
     {
       "filename": "01_tablet_hero.png",
