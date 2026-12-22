@@ -353,7 +353,7 @@ internal fun specialFunctionLabel(specialFunction: String?): String? =
 internal fun specialFunctionDescription(specialFunction: String?): String? =
     when (specialFunction?.trim()?.lowercase()) {
         "identify" -> {
-            "Shows an identification screen with this device's friendly ID — helpful when you have " +
+            "Shows an identification screen with this device's friendly ID - helpful when you have " +
                 "multiple devices."
         }
 
@@ -367,7 +367,7 @@ internal fun specialFunctionDescription(specialFunction: String?): String? =
         }
 
         "restart_playlist" -> {
-            "Starts your playlist again from the first item — skipping multiple screens at once."
+            "Starts your playlist again from the first item - skipping multiple screens at once."
         }
 
         "rewind" -> {
@@ -379,7 +379,7 @@ internal fun specialFunctionDescription(specialFunction: String?): String? =
         }
 
         "guest_mode" -> {
-            "Switches the screen to a chosen guest playlist item for a set duration — handy when " +
+            "Switches the screen to a chosen guest playlist item for a set duration - handy when " +
                 "guests are around."
         }
 
