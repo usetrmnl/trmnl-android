@@ -962,4 +962,49 @@ class TrmnlDeviceConfigDataStoreTest {
             // Assert - Custom BYOS URLs are never migrated
             assertThat(loadedConfig?.apiBaseUrl).isEqualTo(customUrl)
         }
+
+    @Test
+    fun `specialFunctionFlow returns null when not saved`() =
+        runTest {
+            assertThat(deviceConfigDataStore.specialFunctionFlow.first()).isNull()
+        }
+
+    @Test
+    fun `saveSpecialFunction stores trimmed value and flow returns it`() =
+        runTest {
+            deviceConfigDataStore.saveSpecialFunction("  identify  ")
+
+            assertThat(deviceConfigDataStore.specialFunctionFlow.first()).isEqualTo("identify")
+        }
+
+    @Test
+    fun `saveSpecialFunction with null or blank clears stored value`() =
+        runTest {
+            deviceConfigDataStore.saveSpecialFunction("send_to_me")
+            assertThat(deviceConfigDataStore.specialFunctionFlow.first()).isEqualTo("send_to_me")
+
+            deviceConfigDataStore.saveSpecialFunction("   ")
+            assertThat(deviceConfigDataStore.specialFunctionFlow.first()).isNull()
+
+            deviceConfigDataStore.saveSpecialFunction("identify")
+            deviceConfigDataStore.saveSpecialFunction(null)
+            assertThat(deviceConfigDataStore.specialFunctionFlow.first()).isNull()
+        }
+
+    @Test
+    fun `saveDeviceConfig clears previously saved special function`() =
+        runTest {
+            deviceConfigDataStore.saveSpecialFunction("identify")
+
+            deviceConfigDataStore.saveDeviceConfig(
+                TrmnlDeviceConfig(
+                    type = TrmnlDeviceType.BYOD,
+                    apiAccessToken = "test-token",
+                    apiBaseUrl = AppConfig.TRMNL_API_SERVER_BASE_URL,
+                    refreshRateSecs = 600,
+                ),
+            )
+
+            assertThat(deviceConfigDataStore.specialFunctionFlow.first()).isNull()
+        }
 }

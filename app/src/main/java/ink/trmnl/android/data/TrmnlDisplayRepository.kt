@@ -36,10 +36,18 @@ class TrmnlDisplayRepository(
      * Fetches display data for next plugin from the server using the provided access token.
      *
      * @param trmnlDeviceConfig Device configuration containing the access token and other settings.
+     * @param specialFunction Optional special function trigger sent via the `Special-Function` header
+     * (e.g. `"true"` to run the function configured on the server).
      * @return A [TrmnlDisplayInfo] object containing the display data.
      */
-    suspend fun getNextDisplayData(trmnlDeviceConfig: TrmnlDeviceConfig): TrmnlDisplayInfo {
-        Timber.i("Fetching next playlist item display data from server for device: ${trmnlDeviceConfig.type}")
+    suspend fun getNextDisplayData(
+        trmnlDeviceConfig: TrmnlDeviceConfig,
+        specialFunction: String? = null,
+    ): TrmnlDisplayInfo {
+        Timber.i(
+            "Fetching next playlist item display data from server for device: ${trmnlDeviceConfig.type}" +
+                if (specialFunction != null) ", specialFunction=$specialFunction" else "",
+        )
 
         val result =
             apiService
@@ -69,6 +77,7 @@ class TrmnlDisplayRepository(
                         } else {
                             null
                         },
+                    specialFunction = specialFunction,
                 )
 
         when (result) {
@@ -92,6 +101,7 @@ class TrmnlDisplayRepository(
                         imageFileName = response.imageFileName ?: "",
                         error = response.error,
                         refreshIntervalSeconds = response.refreshRate,
+                        specialFunction = response.specialFunction,
                         httpResponseMetadata = extractHttpResponseMetadata(result),
                     )
 

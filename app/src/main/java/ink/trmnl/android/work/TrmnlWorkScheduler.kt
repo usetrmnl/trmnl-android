@@ -20,6 +20,7 @@ import ink.trmnl.android.di.AppScope
 import ink.trmnl.android.di.ApplicationContext
 import ink.trmnl.android.work.TrmnlImageRefreshWorker.Companion.PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE
 import ink.trmnl.android.work.TrmnlImageRefreshWorker.Companion.PARAM_REFRESH_WORK_TYPE
+import ink.trmnl.android.work.TrmnlImageRefreshWorker.Companion.PARAM_SPECIAL_FUNCTION
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -185,13 +186,20 @@ class TrmnlWorkScheduler(
      *                              If false, reloads current screen using /api/current_screen endpoint.
      *                              Defaults to false.
      * @param refreshWorkType Type of refresh work for logging and work policy (defaults to [RefreshWorkType.ONE_TIME]).
+     * @param specialFunction Optional special function trigger sent on the `/api/display` endpoint via
+     *                       the `Special-Function` header (e.g. `"true"` to run the configured function).
+     *                       When set, `/api/display` is always used regardless of [loadNextPlaylistImage].
      */
     fun startOneTimeImageRefreshWork(
         loadNextPlaylistImage: Boolean = false,
         refreshWorkType: RefreshWorkType = RefreshWorkType.ONE_TIME,
+        specialFunction: String? = null,
     ) {
+        val shouldLoadNextPlaylistImage = loadNextPlaylistImage || specialFunction != null
+
         Timber.d(
-            "Starting one-time image refresh work: loadNextPlaylistImage=$loadNextPlaylistImage, refreshWorkType=$refreshWorkType",
+            "Starting one-time image refresh work: loadNextPlaylistImage=$shouldLoadNextPlaylistImage, " +
+                "refreshWorkType=$refreshWorkType, specialFunction=$specialFunction",
         )
 
         if (trmnlDeviceConfigDataStore.hasTokenSync().not()) {
@@ -205,6 +213,13 @@ class TrmnlWorkScheduler(
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
 
+        val inputDataMap =
+            mutableMapOf<String, Any?>(
+                PARAM_REFRESH_WORK_TYPE to refreshWorkType.name,
+                PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE to shouldLoadNextPlaylistImage,
+            )
+        specialFunction?.let { inputDataMap[PARAM_SPECIAL_FUNCTION] = it }
+
         val workRequest =
             OneTimeWorkRequestBuilder<TrmnlImageRefreshWorker>()
                 .setConstraints(constraints)
@@ -215,10 +230,7 @@ class TrmnlWorkScheduler(
                     60_000L, // 60 seconds initial backoff
                     TimeUnit.MILLISECONDS,
                 ).setInputData(
-                    workDataOf(
-                        PARAM_REFRESH_WORK_TYPE to refreshWorkType.name,
-                        PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE to loadNextPlaylistImage,
-                    ),
+                    workDataOf(*inputDataMap.toList().toTypedArray()),
                 ).addTag(IMAGE_REFRESH_ONETIME_WORK_TAG)
                 .build()
 

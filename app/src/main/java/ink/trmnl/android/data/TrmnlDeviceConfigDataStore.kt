@@ -100,6 +100,7 @@ class TrmnlDeviceConfigDataStore(
         private val DEVICE_MAC_ID_KEY = stringPreferencesKey("device_mac_id")
         private val IS_MASTER_DEVICE_KEY = stringPreferencesKey("is_master_device")
         private val DEVICE_MODEL_PREFERENCES_KEY = stringPreferencesKey("device_model_preferences")
+        private val SPECIAL_FUNCTION_KEY = stringPreferencesKey("special_function")
     }
 
     private val deviceTypeAdapter = moshi.adapter(TrmnlDeviceType::class.java)
@@ -198,6 +199,15 @@ class TrmnlDeviceConfigDataStore(
     val deviceMacIdFlow: Flow<String?> =
         context.deviceConfigStore.data.map { preferences ->
             preferences[DEVICE_MAC_ID_KEY]
+        }
+
+    /**
+     * Gets the last known configured special function (from the `/api/display` response's
+     * `special_function` field) as a Flow.
+     */
+    val specialFunctionFlow: Flow<String?> =
+        context.deviceConfigStore.data.map { preferences ->
+            preferences[SPECIAL_FUNCTION_KEY]
         }
 
     /**
@@ -367,6 +377,9 @@ class TrmnlDeviceConfigDataStore(
                 config.isMasterDevice?.let { isMaster ->
                     preferences[IS_MASTER_DEVICE_KEY] = isMaster.toString()
                 } ?: preferences.remove(IS_MASTER_DEVICE_KEY)
+
+                // Clear previously known special function (server-reported) since device config changed
+                preferences.remove(SPECIAL_FUNCTION_KEY)
             }
             Timber.tag(TAG).d("Device config saved successfully")
         } catch (e: Exception) {
@@ -417,6 +430,21 @@ class TrmnlDeviceConfigDataStore(
                 } catch (e: Exception) {
                     Timber.tag(TAG).e(e, "Failed to update refresh rate in JSON config")
                 }
+            }
+        }
+    }
+
+    /**
+     * Saves the last known configured special function reported by the server's `/api/display`
+     * response. Passing null or a blank value clears it.
+     */
+    suspend fun saveSpecialFunction(specialFunction: String?) {
+        context.deviceConfigStore.edit { preferences ->
+            val normalized = specialFunction?.trim()?.takeIf { it.isNotEmpty() }
+            if (normalized != null) {
+                preferences[SPECIAL_FUNCTION_KEY] = normalized
+            } else {
+                preferences.remove(SPECIAL_FUNCTION_KEY)
             }
         }
     }

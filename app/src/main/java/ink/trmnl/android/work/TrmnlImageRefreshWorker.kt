@@ -78,6 +78,9 @@ class TrmnlImageRefreshWorker(
 
         /** Input data key indicating whether to advance the playlist (`/api/display`) or mirror (`/api/current_screen`). */
         const val PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE = "load_next_playlist_image"
+
+        /** Input data key for an optional special function trigger sent on `/api/display` via `Special-Function` header. */
+        const val PARAM_SPECIAL_FUNCTION = "special_function"
     }
 
     override suspend fun doWork(): Result {
@@ -86,8 +89,11 @@ class TrmnlImageRefreshWorker(
         // Get the work type from the input data
         val workTypeValue = inputData.getString(PARAM_REFRESH_WORK_TYPE) ?: RefreshWorkType.ONE_TIME.name
         val loadNextPluginImage = inputData.getBoolean(PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE, false)
+        val specialFunction = inputData.getString(PARAM_SPECIAL_FUNCTION)
 
-        Timber.tag(TAG).d("Work type: $workTypeValue, loadNextPluginImage: $loadNextPluginImage")
+        Timber.tag(TAG).d(
+            "Work type: $workTypeValue, loadNextPluginImage: $loadNextPluginImage, specialFunction: $specialFunction",
+        )
 
         // Serialize device config lookup, sub-15m freshness check, API fetch, and result/cache handling
         // across worker instances so concurrent periodic + one-time workers see updated refresh rates,
@@ -141,11 +147,13 @@ class TrmnlImageRefreshWorker(
             // - BYOS devices: always true (auto-advance playlist)
             // - BYOD devices: based on isMasterDevice setting (true=master/auto-advance, false=slave/mirror)
             // - TRMNL devices: always false (mirror current display)
+            // A special function trigger always uses `/api/display` since the `Special-Function`
+            // header is only supported on that endpoint.
             // See https://github.com/usetrmnl/trmnl-android/issues/190
             // See https://discord.com/channels/1281055965508141100/1331360842809348106/1382865608236077086
             val trmnlDisplayInfo: TrmnlDisplayInfo =
-                if (loadNextPluginImage) {
-                    displayRepository.getNextDisplayData(deviceConfig)
+                if (loadNextPluginImage || specialFunction != null) {
+                    displayRepository.getNextDisplayData(deviceConfig, specialFunction)
                 } else {
                     displayRepository.getCurrentDisplayData(deviceConfig)
                 }
@@ -217,6 +225,12 @@ class TrmnlImageRefreshWorker(
                         KEY_REFRESH_WORK_TYPE to workTypeValue,
                     ),
                 )
+            }
+
+            // Persist the configured special function reported by the server so the overlay can show it.
+            // The `/api/current_screen` response does not include this field, so null leaves the last known value intact.
+            trmnlDisplayInfo.specialFunction?.let { configuredSpecialFunction ->
+                trmnlDeviceConfigDataStore.saveSpecialFunction(configuredSpecialFunction)
             }
 
             // ✅ Log success and update image

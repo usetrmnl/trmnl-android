@@ -26,6 +26,7 @@ import ink.trmnl.android.work.TrmnlImageRefreshWorker.Companion.KEY_REFRESH_RESU
 import ink.trmnl.android.work.TrmnlImageRefreshWorker.Companion.KEY_REFRESH_WORK_TYPE
 import ink.trmnl.android.work.TrmnlImageRefreshWorker.Companion.PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE
 import ink.trmnl.android.work.TrmnlImageRefreshWorker.Companion.PARAM_REFRESH_WORK_TYPE
+import ink.trmnl.android.work.TrmnlImageRefreshWorker.Companion.PARAM_SPECIAL_FUNCTION
 import ink.trmnl.android.work.TrmnlWorkScheduler.Companion.IMAGE_REFRESH_PERIODIC_WORK_TAG
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -1111,5 +1112,64 @@ class TrmnlImageRefreshWorkerTest {
             val result = workerWithReview.doWork()
 
             assertThat(result).isInstanceOf(ListenableWorker.Result.Success::class.java)
+        }
+
+    @Test
+    fun `doWork triggers special function via getNextDisplayData and persists configured function`() =
+        runTest {
+            // Arrange
+            every { trmnlDeviceConfigDataStore.deviceConfigFlow } returns MutableStateFlow(byodDeviceConfig)
+            every { workerParameters.inputData } returns
+                workDataOf(
+                    PARAM_REFRESH_WORK_TYPE to RefreshWorkType.ONE_TIME.name,
+                    // Even if load-next is false, a special function trigger must use /api/display
+                    PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE to false,
+                    PARAM_SPECIAL_FUNCTION to "true",
+                )
+
+            val successfulResponse =
+                TrmnlDisplayInfo(
+                    status = HTTP_200,
+                    trmnlDeviceType = TrmnlDeviceType.BYOD,
+                    imageUrl = validImageUrl,
+                    imageFileName = "identify.png",
+                    refreshIntervalSeconds = validRefreshRate,
+                    specialFunction = "identify",
+                )
+            coEvery { displayRepository.getNextDisplayData(any(), "true") } returns successfulResponse
+            coEvery { trmnlDeviceConfigDataStore.shouldUpdateRefreshRate(any()) } returns false
+
+            // Act
+            val result = worker.doWork()
+
+            // Assert
+            assertThat(result).isInstanceOf(ListenableWorker.Result.Success::class.java)
+            coVerify { displayRepository.getNextDisplayData(any(), "true") }
+            coVerify(exactly = 0) { displayRepository.getCurrentDisplayData(any()) }
+            coVerify { trmnlDeviceConfigDataStore.saveSpecialFunction("identify") }
+        }
+
+    @Test
+    fun `doWork does not clear special function when response does not include it`() =
+        runTest {
+            // Arrange - TRMNL mirror path uses current_screen response, which has no special_function
+            val successfulResponse =
+                TrmnlDisplayInfo(
+                    status = HTTP_200,
+                    trmnlDeviceType = TrmnlDeviceType.TRMNL,
+                    imageUrl = validImageUrl,
+                    imageFileName = "test-image.png",
+                    refreshIntervalSeconds = validRefreshRate,
+                    specialFunction = null,
+                )
+            coEvery { displayRepository.getCurrentDisplayData(any()) } returns successfulResponse
+            coEvery { trmnlDeviceConfigDataStore.shouldUpdateRefreshRate(any()) } returns false
+
+            // Act
+            val result = worker.doWork()
+
+            // Assert
+            assertThat(result).isInstanceOf(ListenableWorker.Result.Success::class.java)
+            coVerify(exactly = 0) { trmnlDeviceConfigDataStore.saveSpecialFunction(any()) }
         }
 }
