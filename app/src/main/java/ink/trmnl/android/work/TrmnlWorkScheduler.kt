@@ -294,6 +294,16 @@ class TrmnlWorkScheduler(
         }
 
     /**
+     * Cancel any pending one-time image refresh work.
+     *
+     * Called when device configuration changes so in-flight/retrying manual refreshes or
+     * special-function triggers for the previous device cannot execute against the new config.
+     */
+    fun cancelOneTimeImageRefreshWork() {
+        WorkManager.getInstance(context).cancelUniqueWork(IMAGE_REFRESH_ONETIME_WORK_NAME)
+    }
+
+    /**
      * Cancel the scheduled periodic image refresh work.
      *
      * Cancelling periodic work also deactivates [Sub15MinRefreshTicker] on the mirror display

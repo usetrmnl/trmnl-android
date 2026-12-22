@@ -522,6 +522,9 @@ class AppSettingsPresenter(
                                         TrmnlDeviceType.TRMNL -> false
                                     }
 
+                                // Cancel pending/retrying one-time work for the previous device before switching config
+                                trmnlWorkScheduler.cancelOneTimeImageRefreshWork()
+
                                 deviceConfigStore.saveDeviceConfig(
                                     TrmnlDeviceConfig(
                                         type = deviceType,

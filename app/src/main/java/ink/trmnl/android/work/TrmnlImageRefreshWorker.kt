@@ -13,6 +13,7 @@ import ink.trmnl.android.data.TrmnlDisplayRepository
 import ink.trmnl.android.data.log.TrmnlRefreshLogManager
 import ink.trmnl.android.di.WorkerModule
 import ink.trmnl.android.model.TrmnlDeviceConfig
+import ink.trmnl.android.model.shouldAdvancePlaylist
 import ink.trmnl.android.review.InAppReviewPreferences
 import ink.trmnl.android.ui.display.TrmnlMirrorDisplayScreen
 import ink.trmnl.android.util.isHttpError
@@ -112,6 +113,19 @@ class TrmnlImageRefreshWorker(
                         KEY_ERROR_MESSAGE to "No device config with API token found",
                         KEY_REFRESH_WORK_TYPE to workTypeValue,
                     ),
+                )
+            }
+
+            // Guard against stale special-function work (e.g. queued/retrying trigger) whose device
+            // configuration has since changed to a mode that must not call `/api/display`
+            // (TRMNL mirror or BYOD slave). No-op success so the new config's screen is untouched.
+            if (specialFunction != null && !deviceConfig.shouldAdvancePlaylist()) {
+                Timber.tag(TAG).w(
+                    "Skipping special function trigger ($specialFunction): device config no longer " +
+                        "uses /api/display (type=${deviceConfig.type}, isMasterDevice=${deviceConfig.isMasterDevice})",
+                )
+                return@withLock Result.success(
+                    workDataOf(KEY_REFRESH_RESULT to SUCCESS.name),
                 )
             }
 

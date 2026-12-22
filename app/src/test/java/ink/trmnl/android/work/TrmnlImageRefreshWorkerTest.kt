@@ -1184,6 +1184,40 @@ class TrmnlImageRefreshWorkerTest {
         }
 
     @Test
+    fun `doWork skips special function trigger when device config no longer uses api display`() =
+        runTest {
+            // Arrange - config changed mid-retry to modes that must not call /api/display
+            val ineligibleConfigs =
+                listOf(
+                    trmnlDeviceConfig,
+                    byodDeviceConfig.copy(isMasterDevice = false),
+                )
+
+            every { workerParameters.inputData } returns
+                workDataOf(
+                    PARAM_REFRESH_WORK_TYPE to RefreshWorkType.ONE_TIME.name,
+                    PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE to true,
+                    PARAM_SPECIAL_FUNCTION to "true",
+                )
+
+            ineligibleConfigs.forEach { config ->
+                every { trmnlDeviceConfigDataStore.deviceConfigFlow } returns MutableStateFlow(config)
+
+                // Act
+                val result = worker.doWork()
+
+                // Assert - no-op success, no network call, no persistence
+                assertThat(result).isInstanceOf(ListenableWorker.Result.Success::class.java)
+                val outputData = (result as ListenableWorker.Result.Success).outputData
+                assertThat(outputData.getString(KEY_NEW_IMAGE_URL)).isNull()
+            }
+
+            coVerify(exactly = 0) { displayRepository.getNextDisplayData(any(), any()) }
+            coVerify(exactly = 0) { displayRepository.getCurrentDisplayData(any()) }
+            coVerify(exactly = 0) { trmnlDeviceConfigDataStore.saveSpecialFunction(any()) }
+        }
+
+    @Test
     fun `doWork does not clear special function when response does not include it`() =
         runTest {
             // Arrange - TRMNL mirror path uses current_screen response, which has no special_function
