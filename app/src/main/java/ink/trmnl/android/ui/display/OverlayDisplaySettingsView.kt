@@ -215,12 +215,12 @@ internal fun OverlaySettingsView(
                     shape = RoundedCornerShape(12.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Default.PlayArrow,
+                        painter = painterResource(R.drawable.bolt_24dp),
                         contentDescription = null,
                         modifier = Modifier.size(iconSize),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(horizontalAlignment = Alignment.Start) {
                         Text(
                             text = "Run Special Function",
                             fontWeight = FontWeight.SemiBold,
