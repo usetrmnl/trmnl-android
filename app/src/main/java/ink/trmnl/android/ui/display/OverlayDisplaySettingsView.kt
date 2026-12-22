@@ -2,6 +2,7 @@ package ink.trmnl.android.ui.display
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -215,17 +216,14 @@ internal fun OverlaySettingsView(
             // Action 2b: Trigger configured special function (only for `/api/display` modes: BYOD master + BYOS)
             if (state.canRunSpecialFunction) {
                 val configuredSpecialFunctionLabel = specialFunctionLabel(state.configuredSpecialFunction)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
                         onClick = {
                             state.eventSink(TrmnlMirrorDisplayScreen.Event.SpecialFunctionRequested)
                         },
-                        modifier = Modifier.weight(1f).heightIn(min = buttonHeight),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = buttonHeight),
                         shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 44.dp, top = 8.dp, bottom = 8.dp),
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.bolt_24dp),
@@ -248,10 +246,13 @@ internal fun OverlaySettingsView(
                         }
                     }
 
+                    // Layered over the button's trailing edge so the outline matches other full-width buttons
+                    // while keeping the info icon a separate, accessible click target.
                     IconButton(
                         onClick = {
                             state.eventSink(TrmnlMirrorDisplayScreen.Event.SpecialFunctionInfoRequested)
                         },
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 2.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Info,
