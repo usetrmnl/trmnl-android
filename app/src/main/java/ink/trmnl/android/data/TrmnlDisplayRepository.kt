@@ -102,7 +102,6 @@ class TrmnlDisplayRepository(
                         error = response.error,
                         refreshIntervalSeconds = response.refreshRate,
                         specialFunction = response.specialFunction,
-                        action = response.action,
                         httpResponseMetadata = extractHttpResponseMetadata(result),
                     )
 

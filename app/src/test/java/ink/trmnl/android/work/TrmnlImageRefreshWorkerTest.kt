@@ -1150,7 +1150,7 @@ class TrmnlImageRefreshWorkerTest {
         }
 
     @Test
-    fun `doWork persists action as configured function when trigger response omits special_function`() =
+    fun `doWork leaves configured function unchanged when trigger response omits special_function`() =
         runTest {
             // Arrange
             every { trmnlDeviceConfigDataStore.deviceConfigFlow } returns MutableStateFlow(byodDeviceConfig)
@@ -1161,7 +1161,7 @@ class TrmnlImageRefreshWorkerTest {
                     PARAM_SPECIAL_FUNCTION to "true",
                 )
 
-            // Real trigger response shape: includes `action` but no `special_function`
+            // Trigger response shape omits `special_function`; executed action must not be persisted as config
             val successfulResponse =
                 TrmnlDisplayInfo(
                     status = HTTP_200,
@@ -1170,7 +1170,6 @@ class TrmnlImageRefreshWorkerTest {
                     imageFileName = "empty_state",
                     refreshIntervalSeconds = null,
                     specialFunction = null,
-                    action = "identify",
                 )
             coEvery { displayRepository.getNextDisplayData(any(), "true") } returns successfulResponse
             coEvery { trmnlDeviceConfigDataStore.shouldUpdateRefreshRate(any()) } returns false
@@ -1180,7 +1179,7 @@ class TrmnlImageRefreshWorkerTest {
 
             // Assert
             assertThat(result).isInstanceOf(ListenableWorker.Result.Success::class.java)
-            coVerify { trmnlDeviceConfigDataStore.saveSpecialFunction("identify") }
+            coVerify(exactly = 0) { trmnlDeviceConfigDataStore.saveSpecialFunction(any()) }
         }
 
     @Test

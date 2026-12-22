@@ -156,7 +156,6 @@ class TrmnlDisplayRepositoryTest {
             assertThat(result.status).isEqualTo(200)
             assertThat(result.imageUrl).isEqualTo("https://test.com/identify.png")
             assertThat(result.specialFunction).isEqualTo("identify")
-            assertThat(result.action).isEqualTo("identify")
 
             coVerify {
                 apiService.getNextDisplayData(

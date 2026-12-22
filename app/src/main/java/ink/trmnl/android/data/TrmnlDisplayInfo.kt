@@ -38,11 +38,6 @@ data class TrmnlDisplayInfo constructor(
      */
     val specialFunction: String? = null,
     /**
-     * The special function action the server executed for a trigger request (e.g. `"identify"`).
-     * Null on regular refresh responses.
-     */
-    val action: String? = null,
-    /**
      * Metadata about the HTTP response that returned this display info.
      * Contains useful information for debugging and logging.
      */
