@@ -4,7 +4,7 @@ This directory contains the OpenAPI specification for the TRMNL API.
 
 ## Resources
 
-- **OpenAPI Portal:** https://trmnl.com/api-docs/index.html
+- **OpenAPI Portal:** https://trmnl.com/api-docs
 - **API Documentation:** https://docs.trmnl.com/go
 - **Private API Docs:** https://docs.trmnl.com/go/private-api/introduction
 
@@ -14,7 +14,7 @@ This directory contains the OpenAPI specification for the TRMNL API.
 
 ## Authentication
 
-The TRMNL API uses two authentication methods:
+The TRMNL API uses two authentication methods (see https://trmnl.com/auth.md):
 
 1. **Device-level authentication** - Uses `Access-Token` header with device API key
    - Implemented in `TrmnlApiService.kt`
