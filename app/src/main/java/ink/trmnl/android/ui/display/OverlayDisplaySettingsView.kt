@@ -417,8 +417,6 @@ internal fun SpecialFunctionInfoDialog(
     onDismiss: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
-    val label = specialFunctionLabel(configuredSpecialFunction)
-    val description = specialFunctionDescription(configuredSpecialFunction)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -431,48 +429,11 @@ internal fun SpecialFunctionInfoDialog(
         },
         title = { Text("Special Function") },
         text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (label != null && description != null) {
-                    Text(
-                        text = "Currently set to: $label",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                } else {
-                    Text(
-                        text = "No special function is currently configured for this device.",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-
-                if (isFirmwareOnlySpecialFunction(configuredSpecialFunction)) {
-                    Text(
-                        text = "This action is intended for TRMNL firmware devices and may not apply to this device.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                Text(
-                    text = "Special functions are configured in TRMNL under Device Settings → Controls.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                TextButton(onClick = { uriHandler.openUri(TRMNL_DEVICE_CONTROLS_URL) }) {
-                    Text("Open TRMNL device controls")
-                }
-                TextButton(onClick = { uriHandler.openUri(TRMNL_SPECIAL_FUNCTIONS_HELP_URL) }) {
-                    Text("Learn more about special functions")
-                }
-            }
+            SpecialFunctionInfoDialogContent(
+                configuredSpecialFunction = configuredSpecialFunction,
+                onOpenControls = { uriHandler.openUri(TRMNL_DEVICE_CONTROLS_URL) },
+                onOpenHelp = { uriHandler.openUri(TRMNL_SPECIAL_FUNCTIONS_HELP_URL) },
+            )
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
@@ -480,6 +441,63 @@ internal fun SpecialFunctionInfoDialog(
             }
         },
     )
+}
+
+/**
+ * Shared dialog body used by [SpecialFunctionInfoDialog] and its Compose previews.
+ */
+@Composable
+private fun SpecialFunctionInfoDialogContent(
+    configuredSpecialFunction: String?,
+    onOpenControls: () -> Unit,
+    onOpenHelp: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val label = specialFunctionLabel(configuredSpecialFunction)
+    val description = specialFunctionDescription(configuredSpecialFunction)
+
+    Column(
+        modifier = modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (label != null && description != null) {
+            Text(
+                text = "Currently set to: $label",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        } else {
+            Text(
+                text = "No special function is currently configured for this device.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+
+        if (isFirmwareOnlySpecialFunction(configuredSpecialFunction)) {
+            Text(
+                text = "This action is intended for TRMNL firmware devices and may not apply to this device.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        Text(
+            text = "Special functions are configured in TRMNL under Device Settings → Controls.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        TextButton(onClick = onOpenControls) {
+            Text("Open TRMNL device controls")
+        }
+        TextButton(onClick = onOpenHelp) {
+            Text("Learn more about special functions")
+        }
+    }
 }
 
 @Preview(name = "Overlay Settings Preview")
@@ -525,37 +543,69 @@ fun PreviewOverlaySettingsViewClamped() {
     }
 }
 
-@Preview(name = "Special Function Info Dialog - Configured")
+/**
+ * Previews render the dialog body inside a Surface instead of calling [AlertDialog] directly,
+ * because Compose's `Dialog` window is not rendered by Android Studio's Layoutlib preview.
+ */
+@Composable
+private fun SpecialFunctionInfoDialogPreviewContent(configuredSpecialFunction: String?) {
+    TrmnlDisplayAppTheme {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp,
+            shadowElevation = 6.dp,
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.bolt_24dp),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = "Special Function",
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                SpecialFunctionInfoDialogContent(
+                    configuredSpecialFunction = configuredSpecialFunction,
+                    onOpenControls = {},
+                    onOpenHelp = {},
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = {}) {
+                        Text("Close")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Preview(name = "Special Function Info Dialog - Configured", showBackground = true)
 @Composable
 fun PreviewSpecialFunctionInfoDialogConfigured() {
-    TrmnlDisplayAppTheme {
-        SpecialFunctionInfoDialog(
-            configuredSpecialFunction = "identify",
-            onDismiss = {},
-        )
-    }
+    SpecialFunctionInfoDialogPreviewContent(configuredSpecialFunction = "identify")
 }
 
-@Preview(name = "Special Function Info Dialog - Not Configured")
+@Preview(name = "Special Function Info Dialog - Not Configured", showBackground = true)
 @Composable
 fun PreviewSpecialFunctionInfoDialogNotConfigured() {
-    TrmnlDisplayAppTheme {
-        SpecialFunctionInfoDialog(
-            configuredSpecialFunction = null,
-            onDismiss = {},
-        )
-    }
+    SpecialFunctionInfoDialogPreviewContent(configuredSpecialFunction = null)
 }
 
-@Preview(name = "Special Function Info Dialog - Firmware Only")
+@Preview(name = "Special Function Info Dialog - Firmware Only", showBackground = true)
 @Composable
 fun PreviewSpecialFunctionInfoDialogFirmwareOnly() {
-    TrmnlDisplayAppTheme {
-        SpecialFunctionInfoDialog(
-            configuredSpecialFunction = "sleep",
-            onDismiss = {},
-        )
-    }
+    SpecialFunctionInfoDialogPreviewContent(configuredSpecialFunction = "sleep")
 }
 
 @Preview(name = "Overlay Settings Preview - Special Function")
