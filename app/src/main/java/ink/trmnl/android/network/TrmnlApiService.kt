@@ -95,6 +95,9 @@ interface TrmnlApiService {
      * @param useBase64 Whether to request Base64-encoded image data (optional)
      * @param rssi WiFi signal strength in dBm (optional, -100 to 0). See https://github.com/usetrmnl/trmnl-firmware/blob/main/src/api-client/display.cpp for additional references.
      * @param percentCharged Battery percentage (optional, 0.0 to 100.0). Only sent for BYOD devices.
+     * @param specialFunction Optional special function trigger (e.g. `"true"` to run the function configured
+     * for the device/button on the server). Sent as the `Special-Function` header.
+     * See https://help.trmnl.com/en/articles/9672080-special-functions for details.
      *
      * @see getCurrentDisplayData
      */
@@ -106,6 +109,7 @@ interface TrmnlApiService {
         @Header("BASE64") useBase64: Boolean? = null,
         @Header("RSSI") rssi: Int? = null,
         @Header("Percent-Charged") percentCharged: Int? = null,
+        @Header("Special-Function") specialFunction: String? = null,
     ): ApiResult<TrmnlDisplayResponse, Unit>
 
     /**

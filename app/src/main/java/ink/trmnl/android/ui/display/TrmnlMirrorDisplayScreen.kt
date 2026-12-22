@@ -59,6 +59,7 @@ import ink.trmnl.android.data.AppConfig.AUTO_HIDE_APP_CONFIG_WINDOW_MS
 import ink.trmnl.android.data.ImageMetadataStore
 import ink.trmnl.android.data.TrmnlDeviceConfigDataStore
 import ink.trmnl.android.di.AppScope
+import ink.trmnl.android.model.shouldAdvancePlaylist
 import ink.trmnl.android.network.RateLimitInterceptor
 import ink.trmnl.android.review.InAppReviewManager
 import ink.trmnl.android.ui.FullScreenMode
@@ -96,6 +97,8 @@ data object TrmnlMirrorDisplayScreen : Screen {
         val retryInfo: RetryInfo? = null,
         val configuredRefreshIntervalSec: Long? = null,
         val isPeriodicRefreshScheduled: Boolean = true,
+        val canRunSpecialFunction: Boolean = false,
+        val configuredSpecialFunction: String? = null,
         val eventSink: (Event) -> Unit,
     ) : CircuitUiState
 
@@ -126,6 +129,8 @@ data object TrmnlMirrorDisplayScreen : Screen {
         data object RefreshCurrentPlaylistItemRequested : Event()
 
         data object LoadNextPlaylistItemImage : Event()
+
+        data object SpecialFunctionRequested : Event()
 
         data object ConfigureRequested : Event()
 
@@ -171,6 +176,21 @@ class TrmnlMirrorDisplayPresenter(
         val configuredRefreshInterval by produceState<Long?>(initialValue = null) {
             trmnlDeviceConfigDataStore.refreshRateSecondsFlow.collect { rate ->
                 value = rate
+            }
+        }
+
+        // Special functions are triggered via the `/api/display` endpoint, so only show the action
+        // for device configs that poll it (BYOD master + BYOS).
+        val canRunSpecialFunction by produceState(initialValue = false) {
+            trmnlDeviceConfigDataStore.deviceConfigFlow.collect { config ->
+                value = config.shouldAdvancePlaylist()
+            }
+        }
+
+        // Last known configured special function reported by `/api/display` (e.g. "identify")
+        val configuredSpecialFunction by produceState<String?>(initialValue = null) {
+            trmnlDeviceConfigDataStore.specialFunctionFlow.collect { specialFunction ->
+                value = specialFunction
             }
         }
 
@@ -327,6 +347,8 @@ class TrmnlMirrorDisplayPresenter(
             retryInfo = retryInfo,
             configuredRefreshIntervalSec = configuredRefreshInterval,
             isPeriodicRefreshScheduled = isPeriodicRefreshScheduled,
+            canRunSpecialFunction = canRunSpecialFunction,
+            configuredSpecialFunction = configuredSpecialFunction,
             eventSink = { event ->
                 when (event) {
                     TrmnlMirrorDisplayScreen.Event.RefreshCurrentPlaylistItemRequested -> {
@@ -386,6 +408,26 @@ class TrmnlMirrorDisplayPresenter(
                             error = "No access token found"
                             isLoading = false
                             Timber.w("Refresh failed: No access token found")
+                        }
+                    }
+
+                    TrmnlMirrorDisplayScreen.Event.SpecialFunctionRequested -> {
+                        overlayControlsVisible = false
+                        imageUrl = null
+                        isLoading = true
+                        error = null
+
+                        if (trmnlDeviceConfigDataStore.hasTokenSync()) {
+                            Timber.d("Triggering configured special function via WorkManager")
+                            trmnlWorkScheduler.startOneTimeImageRefreshWork(
+                                loadNextPlaylistImage = true,
+                                // "true" runs the special function configured for the device/button on the server
+                                specialFunction = "true",
+                            )
+                        } else {
+                            error = "No access token found"
+                            isLoading = false
+                            Timber.w("Special function failed: No access token found")
                         }
                     }
 

@@ -120,6 +120,105 @@ class TrmnlDisplayRepositoryTest {
         }
 
     @Test
+    fun `getNextDisplayData should send special function header and map response special function`() =
+        runTest {
+            // Arrange
+            val successResponse =
+                TrmnlDisplayResponse(
+                    status = 200,
+                    imageUrl = "https://test.com/identify.png",
+                    imageFileName = "identify.png",
+                    refreshRate = 300L,
+                    error = null,
+                    updateFirmware = null,
+                    firmwareUrl = null,
+                    resetFirmware = null,
+                    specialFunction = "identify",
+                    action = "identify",
+                )
+
+            val expectedNextApiUrl = "https://server.example.com/api/display"
+
+            coEvery {
+                apiService.getNextDisplayData(
+                    fullApiUrl = expectedNextApiUrl,
+                    accessToken = testDeviceConfig.apiAccessToken,
+                    useBase64 = any(),
+                    rssi = any(),
+                    specialFunction = "true",
+                )
+            } returns ApiResult.success(successResponse)
+
+            // Act
+            val result = repository.getNextDisplayData(testDeviceConfig, specialFunction = "true")
+
+            // Assert
+            assertThat(result.status).isEqualTo(200)
+            assertThat(result.imageUrl).isEqualTo("https://test.com/identify.png")
+            assertThat(result.specialFunction).isEqualTo("identify")
+
+            coVerify {
+                apiService.getNextDisplayData(
+                    fullApiUrl = expectedNextApiUrl,
+                    accessToken = testDeviceConfig.apiAccessToken,
+                    deviceMacId = null,
+                    useBase64 = null,
+                    rssi = null,
+                    percentCharged = null,
+                    specialFunction = "true",
+                )
+            }
+        }
+
+    @Test
+    fun `getNextDisplayData should not send special function header by default`() =
+        runTest {
+            // Arrange
+            val successResponse =
+                TrmnlDisplayResponse(
+                    status = 200,
+                    imageUrl = "https://test.com/image.png",
+                    imageFileName = "test-image.png",
+                    refreshRate = 300L,
+                    error = null,
+                    updateFirmware = null,
+                    firmwareUrl = null,
+                    resetFirmware = null,
+                    specialFunction = "none",
+                )
+
+            val expectedNextApiUrl = "https://server.example.com/api/display"
+
+            coEvery {
+                apiService.getNextDisplayData(
+                    fullApiUrl = expectedNextApiUrl,
+                    accessToken = testDeviceConfig.apiAccessToken,
+                    useBase64 = any(),
+                    rssi = any(),
+                    specialFunction = null,
+                )
+            } returns ApiResult.success(successResponse)
+
+            // Act
+            val result = repository.getNextDisplayData(testDeviceConfig)
+
+            // Assert
+            assertThat(result.specialFunction).isEqualTo("none")
+
+            coVerify {
+                apiService.getNextDisplayData(
+                    fullApiUrl = expectedNextApiUrl,
+                    accessToken = testDeviceConfig.apiAccessToken,
+                    deviceMacId = null,
+                    useBase64 = null,
+                    rssi = null,
+                    percentCharged = null,
+                    specialFunction = null,
+                )
+            }
+        }
+
+    @Test
     fun `getNextDisplayData should handle error response`() =
         runTest {
             // Arrange

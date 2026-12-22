@@ -31,6 +31,13 @@ data class TrmnlDisplayInfo constructor(
     val error: String? = null,
     val refreshIntervalSeconds: Long? = DEFAULT_REFRESH_INTERVAL_SEC,
     /**
+     * The special function configured for the device/button, as reported by the server's
+     * `/api/display` response (e.g. `"identify"`, `"send_to_me"`, `"none"`).
+     *
+     * Null when the response does not include it (e.g. `/api/current_screen`).
+     */
+    val specialFunction: String? = null,
+    /**
      * Metadata about the HTTP response that returned this display info.
      * Contains useful information for debugging and logging.
      */

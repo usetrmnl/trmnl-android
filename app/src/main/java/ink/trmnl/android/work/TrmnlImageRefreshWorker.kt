@@ -13,6 +13,7 @@ import ink.trmnl.android.data.TrmnlDisplayRepository
 import ink.trmnl.android.data.log.TrmnlRefreshLogManager
 import ink.trmnl.android.di.WorkerModule
 import ink.trmnl.android.model.TrmnlDeviceConfig
+import ink.trmnl.android.model.shouldAdvancePlaylist
 import ink.trmnl.android.review.InAppReviewPreferences
 import ink.trmnl.android.ui.display.TrmnlMirrorDisplayScreen
 import ink.trmnl.android.util.isHttpError
@@ -78,6 +79,9 @@ class TrmnlImageRefreshWorker(
 
         /** Input data key indicating whether to advance the playlist (`/api/display`) or mirror (`/api/current_screen`). */
         const val PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE = "load_next_playlist_image"
+
+        /** Input data key for an optional special function trigger sent on `/api/display` via `Special-Function` header. */
+        const val PARAM_SPECIAL_FUNCTION = "special_function"
     }
 
     override suspend fun doWork(): Result {
@@ -86,8 +90,11 @@ class TrmnlImageRefreshWorker(
         // Get the work type from the input data
         val workTypeValue = inputData.getString(PARAM_REFRESH_WORK_TYPE) ?: RefreshWorkType.ONE_TIME.name
         val loadNextPluginImage = inputData.getBoolean(PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE, false)
+        val specialFunction = inputData.getString(PARAM_SPECIAL_FUNCTION)
 
-        Timber.tag(TAG).d("Work type: $workTypeValue, loadNextPluginImage: $loadNextPluginImage")
+        Timber.tag(TAG).d(
+            "Work type: $workTypeValue, loadNextPluginImage: $loadNextPluginImage, specialFunction: $specialFunction",
+        )
 
         // Serialize device config lookup, sub-15m freshness check, API fetch, and result/cache handling
         // across worker instances so concurrent periodic + one-time workers see updated refresh rates,
@@ -106,6 +113,19 @@ class TrmnlImageRefreshWorker(
                         KEY_ERROR_MESSAGE to "No device config with API token found",
                         KEY_REFRESH_WORK_TYPE to workTypeValue,
                     ),
+                )
+            }
+
+            // Guard against stale special-function work (e.g. queued/retrying trigger) whose device
+            // configuration has since changed to a mode that must not call `/api/display`
+            // (TRMNL mirror or BYOD slave). No-op success so the new config's screen is untouched.
+            if (specialFunction != null && !deviceConfig.shouldAdvancePlaylist()) {
+                Timber.tag(TAG).w(
+                    "Skipping special function trigger ($specialFunction): device config no longer " +
+                        "uses /api/display (type=${deviceConfig.type}, isMasterDevice=${deviceConfig.isMasterDevice})",
+                )
+                return@withLock Result.success(
+                    workDataOf(KEY_REFRESH_RESULT to SUCCESS.name),
                 )
             }
 
@@ -141,11 +161,13 @@ class TrmnlImageRefreshWorker(
             // - BYOS devices: always true (auto-advance playlist)
             // - BYOD devices: based on isMasterDevice setting (true=master/auto-advance, false=slave/mirror)
             // - TRMNL devices: always false (mirror current display)
+            // A special function trigger always uses `/api/display` since the `Special-Function`
+            // header is only supported on that endpoint.
             // See https://github.com/usetrmnl/trmnl-android/issues/190
             // See https://discord.com/channels/1281055965508141100/1331360842809348106/1382865608236077086
             val trmnlDisplayInfo: TrmnlDisplayInfo =
-                if (loadNextPluginImage) {
-                    displayRepository.getNextDisplayData(deviceConfig)
+                if (loadNextPluginImage || specialFunction != null) {
+                    displayRepository.getNextDisplayData(deviceConfig, specialFunction)
                 } else {
                     displayRepository.getCurrentDisplayData(deviceConfig)
                 }
@@ -217,6 +239,15 @@ class TrmnlImageRefreshWorker(
                         KEY_REFRESH_WORK_TYPE to workTypeValue,
                     ),
                 )
+            }
+
+            // Persist the configured special function reported by the server so the overlay can show it.
+            // Only the response's `special_function` field represents the device's configured setting;
+            // `action` describes what the server executed for this request and must not be stored as the
+            // configured value. When `special_function` is absent (trigger or `/api/current_screen`
+            // responses), leave the last known configured value unchanged.
+            trmnlDisplayInfo.specialFunction?.let { configuredSpecialFunction ->
+                trmnlDeviceConfigDataStore.saveSpecialFunction(configuredSpecialFunction)
             }
 
             // ✅ Log success and update image

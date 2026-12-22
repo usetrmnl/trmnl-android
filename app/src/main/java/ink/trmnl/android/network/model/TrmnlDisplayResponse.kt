@@ -82,4 +82,9 @@ data class TrmnlDisplayResponse(
     @Json(name = "reset_firmware") val resetFirmware: Boolean?,
     val error: String? = null, // Added for error responses
     @Json(name = "special_function") val specialFunction: String? = null,
+    /**
+     * The action the server executed for a special function trigger (e.g. `"identify"`).
+     * Included in the `/api/display` response when a `Special-Function` header was sent.
+     */
+    @Json(name = "action") val action: String? = null,
 )

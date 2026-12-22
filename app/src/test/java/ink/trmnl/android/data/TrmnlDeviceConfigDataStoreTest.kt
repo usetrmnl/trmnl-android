@@ -962,4 +962,72 @@ class TrmnlDeviceConfigDataStoreTest {
             // Assert - Custom BYOS URLs are never migrated
             assertThat(loadedConfig?.apiBaseUrl).isEqualTo(customUrl)
         }
+
+    @Test
+    fun `specialFunctionFlow returns null when not saved`() =
+        runTest {
+            assertThat(deviceConfigDataStore.specialFunctionFlow.first()).isNull()
+        }
+
+    @Test
+    fun `saveSpecialFunction stores trimmed value and flow returns it`() =
+        runTest {
+            deviceConfigDataStore.saveSpecialFunction("  identify  ")
+
+            assertThat(deviceConfigDataStore.specialFunctionFlow.first()).isEqualTo("identify")
+        }
+
+    @Test
+    fun `saveSpecialFunction with null or blank clears stored value`() =
+        runTest {
+            deviceConfigDataStore.saveSpecialFunction("send_to_me")
+            assertThat(deviceConfigDataStore.specialFunctionFlow.first()).isEqualTo("send_to_me")
+
+            deviceConfigDataStore.saveSpecialFunction("   ")
+            assertThat(deviceConfigDataStore.specialFunctionFlow.first()).isNull()
+
+            deviceConfigDataStore.saveSpecialFunction("identify")
+            deviceConfigDataStore.saveSpecialFunction(null)
+            assertThat(deviceConfigDataStore.specialFunctionFlow.first()).isNull()
+        }
+
+    @Test
+    fun `saveDeviceConfig preserves special function on first save and same-device save`() =
+        runTest {
+            // Real flow: token validation fetches `/api/display` and stores special function
+            // before the settings screen saves the config for the first time.
+            deviceConfigDataStore.saveSpecialFunction("identify")
+
+            val config =
+                TrmnlDeviceConfig(
+                    type = TrmnlDeviceType.BYOD,
+                    apiAccessToken = "test-token",
+                    apiBaseUrl = AppConfig.TRMNL_API_SERVER_BASE_URL,
+                    refreshRateSecs = 600,
+                )
+            deviceConfigDataStore.saveDeviceConfig(config)
+            assertThat(deviceConfigDataStore.specialFunctionFlow.first()).isEqualTo("identify")
+
+            // Re-saving the same device config (e.g. refresh rate changed) should preserve it
+            deviceConfigDataStore.saveDeviceConfig(config.copy(refreshRateSecs = 900))
+            assertThat(deviceConfigDataStore.specialFunctionFlow.first()).isEqualTo("identify")
+        }
+
+    @Test
+    fun `saveDeviceConfig clears special function when device identity changes`() =
+        runTest {
+            val config =
+                TrmnlDeviceConfig(
+                    type = TrmnlDeviceType.BYOD,
+                    apiAccessToken = "test-token",
+                    apiBaseUrl = AppConfig.TRMNL_API_SERVER_BASE_URL,
+                    refreshRateSecs = 600,
+                )
+            deviceConfigDataStore.saveDeviceConfig(config)
+            deviceConfigDataStore.saveSpecialFunction("identify")
+
+            deviceConfigDataStore.saveDeviceConfig(config.copy(apiAccessToken = "different-token"))
+
+            assertThat(deviceConfigDataStore.specialFunctionFlow.first()).isNull()
+        }
 }

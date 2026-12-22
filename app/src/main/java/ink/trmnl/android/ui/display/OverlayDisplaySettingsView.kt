@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -203,6 +204,38 @@ internal fun OverlaySettingsView(
                 )
             }
 
+            // Action 2b: Trigger configured special function (only for `/api/display` modes: BYOD master + BYOS)
+            if (state.canRunSpecialFunction) {
+                val configuredSpecialFunctionLabel = specialFunctionLabel(state.configuredSpecialFunction)
+                OutlinedButton(
+                    onClick = {
+                        state.eventSink(TrmnlMirrorDisplayScreen.Event.SpecialFunctionRequested)
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = buttonHeight),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.bolt_24dp),
+                        contentDescription = null,
+                        modifier = Modifier.size(iconSize),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column(horizontalAlignment = Alignment.Start) {
+                        Text(
+                            text = "Run Special Function",
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        if (configuredSpecialFunctionLabel != null) {
+                            Text(
+                                text = configuredSpecialFunctionLabel,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
             // Action 3: Reload Image & Save Image
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -270,6 +303,24 @@ internal fun OverlaySettingsView(
     }
 }
 
+/**
+ * Maps the server-reported `special_function` value to a human-readable label.
+ * Returns null for unset/unknown/none values so no subtitle is shown.
+ */
+internal fun specialFunctionLabel(specialFunction: String?): String? =
+    when (specialFunction?.trim()?.lowercase()) {
+        "identify" -> "Identify"
+        "sleep" -> "Sleep"
+        "add_wifi" -> "Add Wi-Fi"
+        "restart_playlist" -> "Restart Playlist"
+        "rewind" -> "Rewind"
+        "send_to_me" -> "Send to Me"
+        "guest_mode" -> "Guest Mode"
+        "refresh" -> "Refresh"
+        "toggle_hold" -> "Toggle Repeat Screen"
+        else -> null
+    }
+
 @Preview(name = "Overlay Settings Preview")
 @Composable
 fun PreviewOverlaySettingsView() {
@@ -306,6 +357,29 @@ fun PreviewOverlaySettingsViewClamped() {
                         errorMessage = null,
                         saveImageResult = null,
                         configuredRefreshIntervalSec = 240L,
+                        eventSink = {},
+                    ),
+            )
+        }
+    }
+}
+
+@Preview(name = "Overlay Settings Preview - Special Function")
+@Composable
+fun PreviewOverlaySettingsViewWithSpecialFunction() {
+    TrmnlDisplayAppTheme {
+        Surface {
+            OverlaySettingsView(
+                state =
+                    TrmnlMirrorDisplayScreen.State(
+                        imageUrl = null,
+                        overlayControlsVisible = true,
+                        nextImageRefreshIn = "in 9 minutes",
+                        isLoading = false,
+                        errorMessage = null,
+                        saveImageResult = null,
+                        canRunSpecialFunction = true,
+                        configuredSpecialFunction = "identify",
                         eventSink = {},
                     ),
             )

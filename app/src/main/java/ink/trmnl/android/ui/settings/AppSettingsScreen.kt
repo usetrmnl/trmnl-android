@@ -91,6 +91,7 @@ import ink.trmnl.android.data.AppConfig.DEFAULT_REFRESH_INTERVAL_SEC
 import ink.trmnl.android.data.AppConfig.TRMNL_API_SERVER_BASE_URL
 import ink.trmnl.android.data.DeviceSetupInfo
 import ink.trmnl.android.data.TrmnlDeviceConfigDataStore
+import ink.trmnl.android.data.TrmnlDisplayInfo
 import ink.trmnl.android.data.TrmnlDisplayRepository
 import ink.trmnl.android.di.AppScope
 import ink.trmnl.android.model.DeviceModelSelection
@@ -172,6 +173,7 @@ data class AppSettingsScreen(
         data class Success(
             val imageUrl: String,
             val refreshRateSecs: Long,
+            val specialFunction: String? = null,
         ) : ValidationResult()
 
         data class InvalidServerUrl(
@@ -272,6 +274,30 @@ data class AppSettingsScreen(
          */
         data object ViewLogsRequested : Event()
     }
+}
+
+/**
+ * Builds a [ValidationResult.Success] from the `/api/display` response used during settings validation,
+ * preserving the server-reported configured special function so it can be saved with the device config.
+ */
+internal fun validationSuccessFromDisplayInfo(response: TrmnlDisplayInfo): Success =
+    Success(
+        imageUrl = response.imageUrl,
+        refreshRateSecs = response.refreshIntervalSeconds ?: DEFAULT_REFRESH_INTERVAL_SEC,
+        specialFunction = response.specialFunction,
+    )
+
+/**
+ * Persists the validated device configuration and then stores the configured special function reported
+ * during validation. Saving the special function after the config ensures it is retained even when the
+ * config save cleared a stale value from a previous device identity.
+ */
+internal suspend fun TrmnlDeviceConfigDataStore.saveValidatedConfig(
+    config: TrmnlDeviceConfig,
+    validation: Success,
+) {
+    saveDeviceConfig(config)
+    validation.specialFunction?.let { saveSpecialFunction(it) }
 }
 
 /**
@@ -495,11 +521,7 @@ class AppSettingsPresenter(
                             } else if (response.imageUrl.isNotBlank()) {
                                 // Success case - we have an image URL
                                 trmnlImageUpdateManager.updateImage(response.imageUrl, response.refreshIntervalSeconds)
-                                validationResult =
-                                    Success(
-                                        response.imageUrl,
-                                        response.refreshIntervalSeconds ?: DEFAULT_REFRESH_INTERVAL_SEC,
-                                    )
+                                validationResult = validationSuccessFromDisplayInfo(response)
                             } else {
                                 // No error but also no image URL
                                 val errorMessage = response.error ?: ""
@@ -522,16 +544,21 @@ class AppSettingsPresenter(
                                         TrmnlDeviceType.TRMNL -> false
                                     }
 
-                                deviceConfigStore.saveDeviceConfig(
-                                    TrmnlDeviceConfig(
-                                        type = deviceType,
-                                        apiBaseUrl = serverBaseUrl.forDevice(deviceType),
-                                        apiAccessToken = accessToken,
-                                        refreshRateSecs = result.refreshRateSecs,
-                                        // Normalize the MAC address to standard format if provided in different format
-                                        deviceMacId = normalizeMacAddress(deviceMacId)?.ifBlank { null },
-                                        isMasterDevice = isMaster,
-                                    ),
+                                // Cancel pending/retrying one-time work for the previous device before switching config
+                                trmnlWorkScheduler.cancelOneTimeImageRefreshWork()
+
+                                deviceConfigStore.saveValidatedConfig(
+                                    config =
+                                        TrmnlDeviceConfig(
+                                            type = deviceType,
+                                            apiBaseUrl = serverBaseUrl.forDevice(deviceType),
+                                            apiAccessToken = accessToken,
+                                            refreshRateSecs = result.refreshRateSecs,
+                                            // Normalize the MAC address to standard format if provided in different format
+                                            deviceMacId = normalizeMacAddress(deviceMacId)?.ifBlank { null },
+                                            isMasterDevice = isMaster,
+                                        ),
+                                    validation = result,
                                 )
                                 trmnlWorkScheduler.updateRefreshInterval(result.refreshRateSecs)
 
