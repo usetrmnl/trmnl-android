@@ -3,6 +3,7 @@ package ink.trmnl.android.ui.display
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +20,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -458,14 +460,22 @@ private fun SpecialFunctionInfoDialogContent(
 
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (label != null && description != null) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.secondaryContainer,
+        ) {
             Text(
-                text = "Currently set to: $label",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+                text = if (label != null) "Currently set: $label" else "Not configured",
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
+        }
+
+        if (label != null && description != null) {
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodyMedium,
@@ -491,11 +501,45 @@ private fun SpecialFunctionInfoDialogContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        TextButton(onClick = onOpenControls) {
-            Text("Open TRMNL device controls")
+        HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
+
+        Column(verticalArrangement = Arrangement.Top) {
+            SpecialFunctionDialogLinkButton(
+                text = "Open TRMNL device controls",
+                onClick = onOpenControls,
+            )
+            SpecialFunctionDialogLinkButton(
+                text = "Learn more about special functions",
+                onClick = onOpenHelp,
+            )
         }
-        TextButton(onClick = onOpenHelp) {
-            Text("Learn more about special functions")
+    }
+}
+
+@Composable
+private fun SpecialFunctionDialogLinkButton(
+    text: String,
+    onClick: () -> Unit,
+) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Link,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = text,
+                fontWeight = FontWeight.Medium,
+            )
         }
     }
 }
