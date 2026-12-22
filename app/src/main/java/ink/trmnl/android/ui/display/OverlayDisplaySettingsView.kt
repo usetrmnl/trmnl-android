@@ -525,6 +525,39 @@ fun PreviewOverlaySettingsViewClamped() {
     }
 }
 
+@Preview(name = "Special Function Info Dialog - Configured")
+@Composable
+fun PreviewSpecialFunctionInfoDialogConfigured() {
+    TrmnlDisplayAppTheme {
+        SpecialFunctionInfoDialog(
+            configuredSpecialFunction = "identify",
+            onDismiss = {},
+        )
+    }
+}
+
+@Preview(name = "Special Function Info Dialog - Not Configured")
+@Composable
+fun PreviewSpecialFunctionInfoDialogNotConfigured() {
+    TrmnlDisplayAppTheme {
+        SpecialFunctionInfoDialog(
+            configuredSpecialFunction = null,
+            onDismiss = {},
+        )
+    }
+}
+
+@Preview(name = "Special Function Info Dialog - Firmware Only")
+@Composable
+fun PreviewSpecialFunctionInfoDialogFirmwareOnly() {
+    TrmnlDisplayAppTheme {
+        SpecialFunctionInfoDialog(
+            configuredSpecialFunction = "sleep",
+            onDismiss = {},
+        )
+    }
+}
+
 @Preview(name = "Overlay Settings Preview - Special Function")
 @Composable
 fun PreviewOverlaySettingsViewWithSpecialFunction() {
