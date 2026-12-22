@@ -219,6 +219,44 @@ class TrmnlDisplayRepositoryTest {
         }
 
     @Test
+    fun `getNextDisplayData should not cache empty_state placeholder for special function trigger`() =
+        runTest {
+            // Arrange - server acknowledges trigger with an empty_state placeholder screen
+            val placeholderResponse =
+                TrmnlDisplayResponse(
+                    status = 200,
+                    imageUrl = "https://test.com/empty_state.png",
+                    imageFileName = "empty_state",
+                    refreshRate = null,
+                    error = null,
+                    updateFirmware = null,
+                    firmwareUrl = null,
+                    resetFirmware = null,
+                    specialFunction = null,
+                )
+
+            val expectedNextApiUrl = "https://server.example.com/api/display"
+
+            coEvery {
+                apiService.getNextDisplayData(
+                    fullApiUrl = expectedNextApiUrl,
+                    accessToken = testDeviceConfig.apiAccessToken,
+                    useBase64 = any(),
+                    rssi = any(),
+                    specialFunction = "true",
+                )
+            } returns ApiResult.success(placeholderResponse)
+
+            // Act
+            val result = repository.getNextDisplayData(testDeviceConfig, specialFunction = "true")
+
+            // Assert - placeholder is mapped but not cached as image metadata
+            assertThat(result.status).isEqualTo(200)
+            assertThat(result.imageFileName).isEqualTo("empty_state")
+            coVerify(exactly = 0) { imageMetadataStore.saveImageMetadata(any(), any()) }
+        }
+
+    @Test
     fun `getNextDisplayData should handle error response`() =
         runTest {
             // Arrange

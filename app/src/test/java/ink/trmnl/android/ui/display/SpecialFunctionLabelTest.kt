@@ -31,4 +31,47 @@ class SpecialFunctionLabelTest {
         assertThat(specialFunctionLabel("none")).isNull()
         assertThat(specialFunctionLabel("unknown_action")).isNull()
     }
+
+    @Test
+    fun `specialFunctionDescription returns official descriptions for all known functions`() {
+        val knownFunctions =
+            listOf(
+                "identify",
+                "sleep",
+                "add_wifi",
+                "restart_playlist",
+                "rewind",
+                "send_to_me",
+                "guest_mode",
+                "refresh",
+                "toggle_hold",
+            )
+        knownFunctions.forEach { function ->
+            assertThat(specialFunctionDescription(function)).isNotNull()
+        }
+
+        assertThat(specialFunctionDescription("identify")).contains("identification screen")
+        assertThat(specialFunctionDescription("send_to_me")).contains("Emails")
+        assertThat(specialFunctionDescription("guest_mode")).contains("guest")
+        assertThat(specialFunctionDescription("refresh")).contains("re-renders")
+        assertThat(specialFunctionDescription("  IDENTIFY  ")).contains("identification screen")
+    }
+
+    @Test
+    fun `specialFunctionDescription returns null for none, blank, null, or unknown values`() {
+        assertThat(specialFunctionDescription(null)).isNull()
+        assertThat(specialFunctionDescription("")).isNull()
+        assertThat(specialFunctionDescription("none")).isNull()
+        assertThat(specialFunctionDescription("unknown_action")).isNull()
+    }
+
+    @Test
+    fun `isFirmwareOnlySpecialFunction is true only for sleep and add_wifi`() {
+        assertThat(isFirmwareOnlySpecialFunction("sleep")).isTrue()
+        assertThat(isFirmwareOnlySpecialFunction("add_wifi")).isTrue()
+        assertThat(isFirmwareOnlySpecialFunction("  ADD_WIFI  ")).isTrue()
+        assertThat(isFirmwareOnlySpecialFunction("identify")).isFalse()
+        assertThat(isFirmwareOnlySpecialFunction("refresh")).isFalse()
+        assertThat(isFirmwareOnlySpecialFunction(null)).isFalse()
+    }
 }

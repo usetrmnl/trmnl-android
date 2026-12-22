@@ -59,4 +59,14 @@ object AppConfig {
      * URL for TRMNL Display on Google Play Store.
      */
     const val TRMNL_ANDROID_PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=ink.trmnl.android"
+
+    /**
+     * URL for configuring device controls (including special functions) on TRMNL.
+     */
+    const val TRMNL_DEVICE_CONTROLS_URL = "https://trmnl.com/devices/current/controls/edit"
+
+    /**
+     * URL for TRMNL Help Center article explaining special functions.
+     */
+    const val TRMNL_SPECIAL_FUNCTIONS_HELP_URL = "https://help.trmnl.com/en/articles/9672080-special-functions"
 }

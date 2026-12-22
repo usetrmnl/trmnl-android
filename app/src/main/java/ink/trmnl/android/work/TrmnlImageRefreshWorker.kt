@@ -6,6 +6,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import dev.zacsweers.metro.Inject
 import ink.trmnl.android.MainActivity
+import ink.trmnl.android.data.EMPTY_STATE_IMAGE_FILENAME
 import ink.trmnl.android.data.ImageMetadataStore
 import ink.trmnl.android.data.TrmnlDeviceConfigDataStore
 import ink.trmnl.android.data.TrmnlDisplayInfo
@@ -225,8 +226,26 @@ class TrmnlImageRefreshWorker(
                 )
             }
 
-            // Check if image URL is valid
-            if (trmnlDisplayInfo.imageUrl.isEmpty() || trmnlDisplayInfo.status.isHttpOk().not()) {
+            val isSpecialFunctionTrigger = specialFunction != null
+            val isSuccessfulResponse = trmnlDisplayInfo.status.isHttpOk()
+            // A special-function trigger can return:
+            // - an `empty_state` placeholder before the rendered screen is ready (e.g. identify), or
+            // - no image at all for action-only responses (e.g. send_to_me, sleep, add_wifi).
+            // Both are successful trigger acknowledgements that must keep the current screen visible.
+            val isSpecialFunctionPlaceholder =
+                isSpecialFunctionTrigger &&
+                    isSuccessfulResponse &&
+                    trmnlDisplayInfo.imageFileName.equals(EMPTY_STATE_IMAGE_FILENAME, ignoreCase = true)
+            val isImageFreeSpecialFunctionResponse =
+                isSpecialFunctionTrigger &&
+                    isSuccessfulResponse &&
+                    trmnlDisplayInfo.imageUrl.isEmpty()
+            val isAcceptedSpecialFunctionResponse = isSpecialFunctionPlaceholder || isImageFreeSpecialFunctionResponse
+
+            // Check if image URL is valid for regular refresh responses
+            if (!isAcceptedSpecialFunctionResponse &&
+                (trmnlDisplayInfo.imageUrl.isEmpty() || !isSuccessfulResponse)
+            ) {
                 Timber.tag(TAG).w("No image URL provided in response. ${trmnlDisplayInfo.error}")
                 refreshLogManager.addFailureLog(
                     error = "No image URL provided in response. ${trmnlDisplayInfo.error}",
@@ -250,7 +269,11 @@ class TrmnlImageRefreshWorker(
                 trmnlDeviceConfigDataStore.saveSpecialFunction(configuredSpecialFunction)
             }
 
-            // ✅ Log success and update image
+            // Apply refresh-rate changes for all successful responses, including accepted special-function
+            // triggers (e.g. `refresh` may ask for a shorter follow-up interval, `sleep` for a longer one).
+            adaptRefreshRateIfNeeded(trmnlDisplayInfo.refreshIntervalSeconds)
+
+            // ✅ Log success (also for accepted special-function trigger acknowledgements)
             refreshLogManager.addSuccessLog(
                 trmnlDeviceType = deviceConfig.type,
                 imageUrl = trmnlDisplayInfo.imageUrl,
@@ -259,6 +282,20 @@ class TrmnlImageRefreshWorker(
                 imageRefreshWorkType = workTypeValue,
                 httpResponseMetadata = trmnlDisplayInfo.httpResponseMetadata,
             )
+
+            if (isAcceptedSpecialFunctionResponse) {
+                Timber.tag(TAG).i(
+                    if (isSpecialFunctionPlaceholder) {
+                        "Special function trigger accepted with placeholder screen " +
+                            "(${trmnlDisplayInfo.imageFileName}); keeping current image"
+                    } else {
+                        "Special function trigger accepted without replacement image; keeping current image"
+                    },
+                )
+                return@withLock Result.success(
+                    workDataOf(KEY_REFRESH_RESULT to SUCCESS.name),
+                )
+            }
 
             runCatching {
                 inAppReviewPreferences?.recordSuccessfulRefresh()
@@ -270,18 +307,6 @@ class TrmnlImageRefreshWorker(
             // when the API call succeeds, so we don't need to save it again here.
             // See https://github.com/usetrmnl/trmnl-android/issues/195
 
-            // Check if we should adapt refresh rate
-            val refreshRate = trmnlDisplayInfo.refreshIntervalSeconds
-            refreshRate?.let { newRefreshRateSec ->
-                if (trmnlDeviceConfigDataStore.shouldUpdateRefreshRate(newRefreshRateSec)) {
-                    Timber.tag(TAG).d("Refresh rate changed, updating periodic work and saving new rate")
-                    trmnlDeviceConfigDataStore.saveRefreshRateSeconds(newRefreshRateSec)
-                    trmnlWorkScheduler.scheduleImageRefreshWork(newRefreshRateSec)
-                } else {
-                    Timber.tag(TAG).d("Refresh rate is unchanged, not updating")
-                }
-            }
-
             // Workaround for periodic work not updating correctly (might be because of 🐛 bug in library)
             conditionallyUpdateImageForPeriodicWork(tags, trmnlDisplayInfo.imageUrl, trmnlDisplayInfo.refreshIntervalSeconds)
 
@@ -292,6 +317,21 @@ class TrmnlImageRefreshWorker(
                     KEY_NEW_IMAGE_URL to trmnlDisplayInfo.imageUrl,
                 ),
             )
+        }
+    }
+
+    /**
+     * Persists a server-provided refresh rate and reschedules periodic work when it changes.
+     */
+    private suspend fun adaptRefreshRateIfNeeded(refreshRate: Long?) {
+        refreshRate?.let { newRefreshRateSec ->
+            if (trmnlDeviceConfigDataStore.shouldUpdateRefreshRate(newRefreshRateSec)) {
+                Timber.tag(TAG).d("Refresh rate changed, updating periodic work and saving new rate")
+                trmnlDeviceConfigDataStore.saveRefreshRateSeconds(newRefreshRateSec)
+                trmnlWorkScheduler.scheduleImageRefreshWork(newRefreshRateSec)
+            } else {
+                Timber.tag(TAG).d("Refresh rate is unchanged, not updating")
+            }
         }
     }
 

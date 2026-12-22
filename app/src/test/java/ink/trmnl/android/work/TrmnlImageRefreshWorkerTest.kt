@@ -1150,6 +1150,110 @@ class TrmnlImageRefreshWorkerTest {
         }
 
     @Test
+    fun `doWork treats empty_state trigger response as accepted without updating displayed image`() =
+        runTest {
+            // Arrange
+            every { trmnlDeviceConfigDataStore.deviceConfigFlow } returns MutableStateFlow(byodDeviceConfig)
+            every { workerParameters.inputData } returns
+                workDataOf(
+                    PARAM_REFRESH_WORK_TYPE to RefreshWorkType.ONE_TIME.name,
+                    PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE to true,
+                    PARAM_SPECIAL_FUNCTION to "true",
+                )
+
+            val placeholderResponse =
+                TrmnlDisplayInfo(
+                    status = HTTP_200,
+                    trmnlDeviceType = TrmnlDeviceType.BYOD,
+                    imageUrl = "https://trmnl.com/images/system_screens/empty_state/og_plus.png",
+                    imageFileName = "empty_state",
+                    refreshIntervalSeconds = null,
+                    specialFunction = null,
+                )
+            coEvery { displayRepository.getNextDisplayData(any(), "true") } returns placeholderResponse
+            coEvery { trmnlDeviceConfigDataStore.shouldUpdateRefreshRate(any()) } returns false
+
+            // Act
+            val result = worker.doWork()
+
+            // Assert - success without a new image URL so the current screen stays visible
+            assertThat(result).isInstanceOf(ListenableWorker.Result.Success::class.java)
+            val outputData = (result as ListenableWorker.Result.Success).outputData
+            assertThat(outputData.getString(KEY_REFRESH_RESULT)).isEqualTo(SUCCESS.name)
+            assertThat(outputData.getString(KEY_NEW_IMAGE_URL)).isNull()
+            coVerify(exactly = 0) { trmnlDeviceConfigDataStore.saveSpecialFunction(any()) }
+        }
+
+    @Test
+    fun `doWork applies refresh rate for empty_state special function response`() =
+        runTest {
+            // Arrange
+            every { trmnlDeviceConfigDataStore.deviceConfigFlow } returns MutableStateFlow(byodDeviceConfig)
+            every { workerParameters.inputData } returns
+                workDataOf(
+                    PARAM_REFRESH_WORK_TYPE to RefreshWorkType.ONE_TIME.name,
+                    PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE to true,
+                    PARAM_SPECIAL_FUNCTION to "true",
+                )
+
+            val newRefreshRate = 300L
+            val placeholderResponse =
+                TrmnlDisplayInfo(
+                    status = HTTP_200,
+                    trmnlDeviceType = TrmnlDeviceType.BYOD,
+                    imageUrl = "https://trmnl.com/images/system_screens/empty_state/og_plus.png",
+                    imageFileName = "empty_state",
+                    refreshIntervalSeconds = newRefreshRate,
+                    specialFunction = null,
+                )
+            coEvery { displayRepository.getNextDisplayData(any(), "true") } returns placeholderResponse
+            coEvery { trmnlDeviceConfigDataStore.shouldUpdateRefreshRate(newRefreshRate) } returns true
+
+            // Act
+            val result = worker.doWork()
+
+            // Assert - refresh rate applied even though no image is returned
+            assertThat(result).isInstanceOf(ListenableWorker.Result.Success::class.java)
+            val outputData = (result as ListenableWorker.Result.Success).outputData
+            assertThat(outputData.getString(KEY_NEW_IMAGE_URL)).isNull()
+            coVerify { trmnlDeviceConfigDataStore.saveRefreshRateSeconds(newRefreshRate) }
+            verify { trmnlWorkScheduler.scheduleImageRefreshWork(newRefreshRate) }
+        }
+
+    @Test
+    fun `doWork accepts image-free special function response without updating displayed image`() =
+        runTest {
+            // Arrange - action-only response (e.g. send_to_me) has status OK but no image
+            every { trmnlDeviceConfigDataStore.deviceConfigFlow } returns MutableStateFlow(byodDeviceConfig)
+            every { workerParameters.inputData } returns
+                workDataOf(
+                    PARAM_REFRESH_WORK_TYPE to RefreshWorkType.ONE_TIME.name,
+                    PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE to true,
+                    PARAM_SPECIAL_FUNCTION to "true",
+                )
+
+            val actionOnlyResponse =
+                TrmnlDisplayInfo(
+                    status = HTTP_200,
+                    trmnlDeviceType = TrmnlDeviceType.BYOD,
+                    imageUrl = "",
+                    imageFileName = "",
+                    refreshIntervalSeconds = null,
+                    specialFunction = null,
+                )
+            coEvery { displayRepository.getNextDisplayData(any(), "true") } returns actionOnlyResponse
+
+            // Act
+            val result = worker.doWork()
+
+            // Assert - accepted without a new image URL so the current screen stays visible
+            assertThat(result).isInstanceOf(ListenableWorker.Result.Success::class.java)
+            val outputData = (result as ListenableWorker.Result.Success).outputData
+            assertThat(outputData.getString(KEY_REFRESH_RESULT)).isEqualTo(SUCCESS.name)
+            assertThat(outputData.getString(KEY_NEW_IMAGE_URL)).isNull()
+        }
+
+    @Test
     fun `doWork leaves configured function unchanged when trigger response omits special_function`() =
         runTest {
             // Arrange

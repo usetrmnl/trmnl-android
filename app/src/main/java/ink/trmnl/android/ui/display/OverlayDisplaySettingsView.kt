@@ -2,7 +2,9 @@ package ink.trmnl.android.ui.display
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,19 +17,24 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -37,6 +44,8 @@ import androidx.window.core.layout.WindowSizeClass
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXPANDED_LOWER_BOUND
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOWER_BOUND
 import ink.trmnl.android.R
+import ink.trmnl.android.data.AppConfig.TRMNL_DEVICE_CONTROLS_URL
+import ink.trmnl.android.data.AppConfig.TRMNL_SPECIAL_FUNCTIONS_HELP_URL
 import ink.trmnl.android.ui.icons.Icons
 import ink.trmnl.android.ui.theme.TrmnlDisplayAppTheme
 import ink.trmnl.android.util.formatRefreshInterval
@@ -207,31 +216,50 @@ internal fun OverlaySettingsView(
             // Action 2b: Trigger configured special function (only for `/api/display` modes: BYOD master + BYOS)
             if (state.canRunSpecialFunction) {
                 val configuredSpecialFunctionLabel = specialFunctionLabel(state.configuredSpecialFunction)
-                OutlinedButton(
-                    onClick = {
-                        state.eventSink(TrmnlMirrorDisplayScreen.Event.SpecialFunctionRequested)
-                    },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = buttonHeight),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.bolt_24dp),
-                        contentDescription = null,
-                        modifier = Modifier.size(iconSize),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column(horizontalAlignment = Alignment.Start) {
-                        Text(
-                            text = "Run Special Function",
-                            fontWeight = FontWeight.SemiBold,
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = {
+                            state.eventSink(TrmnlMirrorDisplayScreen.Event.SpecialFunctionRequested)
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = buttonHeight),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 44.dp, top = 8.dp, bottom = 8.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.bolt_24dp),
+                            contentDescription = null,
+                            modifier = Modifier.size(iconSize),
                         )
-                        if (configuredSpecialFunctionLabel != null) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(horizontalAlignment = Alignment.Start) {
                             Text(
-                                text = configuredSpecialFunctionLabel,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                text = "Run Special Function",
+                                fontWeight = FontWeight.SemiBold,
                             )
+                            if (configuredSpecialFunctionLabel != null) {
+                                Text(
+                                    text = configuredSpecialFunctionLabel,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
+                    }
+
+                    // Layered over the button's trailing edge so the outline matches other full-width buttons
+                    // while keeping the info icon a separate, accessible click target.
+                    IconButton(
+                        onClick = {
+                            state.eventSink(TrmnlMirrorDisplayScreen.Event.SpecialFunctionInfoRequested)
+                        },
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 2.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Info,
+                            contentDescription = "About special function",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(iconSize),
+                        )
                     }
                 }
             }
@@ -321,6 +349,202 @@ internal fun specialFunctionLabel(specialFunction: String?): String? =
         else -> null
     }
 
+/**
+ * Describes what a configured special function does, based on the official TRMNL documentation:
+ * https://help.trmnl.com/en/articles/9672080-special-functions
+ */
+internal fun specialFunctionDescription(specialFunction: String?): String? =
+    when (specialFunction?.trim()?.lowercase()) {
+        "identify" -> {
+            "Shows an identification screen with this device's friendly ID - helpful when you have " +
+                "multiple devices."
+        }
+
+        "sleep" -> {
+            "Puts the device to sleep for 8 hours."
+        }
+
+        "add_wifi" -> {
+            "Opens the TRMNL Wi-Fi setup portal so you can connect to a new network without resetting " +
+                "existing credentials."
+        }
+
+        "restart_playlist" -> {
+            "Starts your playlist again from the first item - skipping multiple screens at once."
+        }
+
+        "rewind" -> {
+            "Goes back to the previously viewed screen."
+        }
+
+        "send_to_me" -> {
+            "Emails you the screen currently shown on the device."
+        }
+
+        "guest_mode" -> {
+            "Switches the screen to a chosen guest playlist item for a set duration - handy when " +
+                "guests are around."
+        }
+
+        "refresh" -> {
+            "Fetches fresh data and re-renders the screen you're currently viewing. Your device shows " +
+                "a \"Refreshing\" screen and updates about 30 seconds later."
+        }
+
+        "toggle_hold" -> {
+            "Turns Repeat screen on or off: shows the current screen again when turned on, or moves " +
+                "to the next screen right away when turned off."
+        }
+
+        else -> {
+            null
+        }
+    }
+
+/**
+ * Functions handled by TRMNL hardware firmware; informational note for Android/BYOD users.
+ */
+internal fun isFirmwareOnlySpecialFunction(specialFunction: String?): Boolean =
+    when (specialFunction?.trim()?.lowercase()) {
+        "sleep", "add_wifi" -> true
+        else -> false
+    }
+
+/**
+ * Explains the currently configured special function and links to TRMNL's device controls and
+ * official help article.
+ */
+@Composable
+internal fun SpecialFunctionInfoDialog(
+    configuredSpecialFunction: String?,
+    onDismiss: () -> Unit,
+) {
+    val uriHandler = LocalUriHandler.current
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                painter = painterResource(R.drawable.bolt_24dp),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        },
+        title = { Text("Special Function") },
+        text = {
+            SpecialFunctionInfoDialogContent(
+                configuredSpecialFunction = configuredSpecialFunction,
+                onOpenControls = { uriHandler.openUri(TRMNL_DEVICE_CONTROLS_URL) },
+                onOpenHelp = { uriHandler.openUri(TRMNL_SPECIAL_FUNCTIONS_HELP_URL) },
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close")
+            }
+        },
+    )
+}
+
+/**
+ * Shared dialog body used by [SpecialFunctionInfoDialog] and its Compose previews.
+ */
+@Composable
+private fun SpecialFunctionInfoDialogContent(
+    configuredSpecialFunction: String?,
+    onOpenControls: () -> Unit,
+    onOpenHelp: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val label = specialFunctionLabel(configuredSpecialFunction)
+    val description = specialFunctionDescription(configuredSpecialFunction)
+
+    Column(
+        modifier = modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.secondaryContainer,
+        ) {
+            Text(
+                text = if (label != null) "Currently set: $label" else "Not configured",
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+        }
+
+        if (label != null && description != null) {
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        } else {
+            Text(
+                text = "No special function is currently configured for this device.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+
+        if (isFirmwareOnlySpecialFunction(configuredSpecialFunction)) {
+            Text(
+                text = "This action is intended for TRMNL firmware devices and may not apply to this device.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        Text(
+            text = "Special functions are configured in TRMNL under Device Settings → Controls.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
+
+        Column(verticalArrangement = Arrangement.Top) {
+            SpecialFunctionDialogLinkButton(
+                text = "Open TRMNL device controls",
+                onClick = onOpenControls,
+            )
+            SpecialFunctionDialogLinkButton(
+                text = "Learn more about special functions",
+                onClick = onOpenHelp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SpecialFunctionDialogLinkButton(
+    text: String,
+    onClick: () -> Unit,
+) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Link,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = text,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+    }
+}
+
 @Preview(name = "Overlay Settings Preview")
 @Composable
 fun PreviewOverlaySettingsView() {
@@ -362,6 +586,71 @@ fun PreviewOverlaySettingsViewClamped() {
             )
         }
     }
+}
+
+/**
+ * Previews render the dialog body inside a Surface instead of calling [AlertDialog] directly,
+ * because Compose's `Dialog` window is not rendered by Android Studio's Layoutlib preview.
+ */
+@Composable
+private fun SpecialFunctionInfoDialogPreviewContent(configuredSpecialFunction: String?) {
+    TrmnlDisplayAppTheme {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp,
+            shadowElevation = 6.dp,
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.bolt_24dp),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = "Special Function",
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                SpecialFunctionInfoDialogContent(
+                    configuredSpecialFunction = configuredSpecialFunction,
+                    onOpenControls = {},
+                    onOpenHelp = {},
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = {}) {
+                        Text("Close")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Preview(name = "Special Function Info Dialog - Configured", showBackground = true)
+@Composable
+fun PreviewSpecialFunctionInfoDialogConfigured() {
+    SpecialFunctionInfoDialogPreviewContent(configuredSpecialFunction = "identify")
+}
+
+@Preview(name = "Special Function Info Dialog - Not Configured", showBackground = true)
+@Composable
+fun PreviewSpecialFunctionInfoDialogNotConfigured() {
+    SpecialFunctionInfoDialogPreviewContent(configuredSpecialFunction = null)
+}
+
+@Preview(name = "Special Function Info Dialog - Firmware Only", showBackground = true)
+@Composable
+fun PreviewSpecialFunctionInfoDialogFirmwareOnly() {
+    SpecialFunctionInfoDialogPreviewContent(configuredSpecialFunction = "sleep")
 }
 
 @Preview(name = "Overlay Settings Preview - Special Function")
