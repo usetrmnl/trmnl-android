@@ -9,6 +9,12 @@ import ink.trmnl.android.util.HTTP_500
 import ink.trmnl.android.util.HTTP_OK
 
 /**
+ * Filename returned by `/api/display` when a special-function trigger has no rendered screen yet
+ * (e.g. `identify` while the server renders the identification screen asynchronously).
+ */
+internal const val EMPTY_STATE_IMAGE_FILENAME = "empty_state"
+
+/**
  * Represents the display information for the TRMNL.
  * @see [TrmnlDisplayRepository]
  */

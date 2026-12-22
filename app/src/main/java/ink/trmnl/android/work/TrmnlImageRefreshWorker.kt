@@ -6,6 +6,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import dev.zacsweers.metro.Inject
 import ink.trmnl.android.MainActivity
+import ink.trmnl.android.data.EMPTY_STATE_IMAGE_FILENAME
 import ink.trmnl.android.data.ImageMetadataStore
 import ink.trmnl.android.data.TrmnlDeviceConfigDataStore
 import ink.trmnl.android.data.TrmnlDisplayInfo
@@ -248,6 +249,21 @@ class TrmnlImageRefreshWorker(
             // responses), leave the last known configured value unchanged.
             trmnlDisplayInfo.specialFunction?.let { configuredSpecialFunction ->
                 trmnlDeviceConfigDataStore.saveSpecialFunction(configuredSpecialFunction)
+            }
+
+            // A special-function trigger can return an `empty_state` placeholder before the rendered
+            // screen is ready (e.g. identify). Treat it as accepted without replacing the current screen.
+            val isSpecialFunctionPlaceholder =
+                specialFunction != null &&
+                    trmnlDisplayInfo.imageFileName.equals(EMPTY_STATE_IMAGE_FILENAME, ignoreCase = true)
+            if (isSpecialFunctionPlaceholder) {
+                Timber.tag(TAG).i(
+                    "Special function trigger accepted with placeholder screen (${trmnlDisplayInfo.imageFileName}); " +
+                        "keeping current image",
+                )
+                return@withLock Result.success(
+                    workDataOf(KEY_REFRESH_RESULT to SUCCESS.name),
+                )
             }
 
             // ✅ Log success and update image

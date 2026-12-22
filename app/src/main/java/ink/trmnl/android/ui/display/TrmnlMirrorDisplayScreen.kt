@@ -99,6 +99,8 @@ data object TrmnlMirrorDisplayScreen : Screen {
         val isPeriodicRefreshScheduled: Boolean = true,
         val canRunSpecialFunction: Boolean = false,
         val configuredSpecialFunction: String? = null,
+        val showSpecialFunctionInfo: Boolean = false,
+        val specialFunctionFeedback: SnackbarMessage? = null,
         val eventSink: (Event) -> Unit,
     ) : CircuitUiState
 
@@ -125,12 +127,24 @@ data object TrmnlMirrorDisplayScreen : Screen {
         ) : SaveImageResult()
     }
 
+    /**
+     * One-shot snackbar feedback message. [id] lets repeated messages retrigger the snackbar.
+     */
+    data class SnackbarMessage(
+        val id: Long,
+        val message: String,
+    )
+
     sealed class Event : CircuitUiEvent {
         data object RefreshCurrentPlaylistItemRequested : Event()
 
         data object LoadNextPlaylistItemImage : Event()
 
         data object SpecialFunctionRequested : Event()
+
+        data object SpecialFunctionInfoRequested : Event()
+
+        data object SpecialFunctionInfoDismissed : Event()
 
         data object ConfigureRequested : Event()
 
@@ -169,6 +183,8 @@ class TrmnlMirrorDisplayPresenter(
         var saveImageResult by remember { mutableStateOf<TrmnlMirrorDisplayScreen.SaveImageResult?>(null) }
         var rateLimitMessage by remember { mutableStateOf<String?>(null) }
         var retryInfo by remember { mutableStateOf<TrmnlMirrorDisplayScreen.RetryInfo?>(null) }
+        var showSpecialFunctionInfo by remember { mutableStateOf(false) }
+        var specialFunctionFeedback by remember { mutableStateOf<TrmnlMirrorDisplayScreen.SnackbarMessage?>(null) }
         val scope = rememberCoroutineScope()
         val context = LocalContext.current
 
@@ -250,9 +266,9 @@ class TrmnlMirrorDisplayPresenter(
             }
         }
 
-        // Auto-hide timer for overlay controls
-        LaunchedEffect(overlayControlsVisible) {
-            if (overlayControlsVisible) {
+        // Auto-hide timer for overlay controls (paused while special function info dialog is open)
+        LaunchedEffect(overlayControlsVisible, showSpecialFunctionInfo) {
+            if (overlayControlsVisible && !showSpecialFunctionInfo) {
                 delay(AUTO_HIDE_APP_CONFIG_WINDOW_MS)
                 overlayControlsVisible = false
             }
@@ -349,6 +365,8 @@ class TrmnlMirrorDisplayPresenter(
             isPeriodicRefreshScheduled = isPeriodicRefreshScheduled,
             canRunSpecialFunction = canRunSpecialFunction,
             configuredSpecialFunction = configuredSpecialFunction,
+            showSpecialFunctionInfo = showSpecialFunctionInfo,
+            specialFunctionFeedback = specialFunctionFeedback,
             eventSink = { event ->
                 when (event) {
                     TrmnlMirrorDisplayScreen.Event.RefreshCurrentPlaylistItemRequested -> {
@@ -413,11 +431,25 @@ class TrmnlMirrorDisplayPresenter(
 
                     TrmnlMirrorDisplayScreen.Event.SpecialFunctionRequested -> {
                         overlayControlsVisible = false
-                        imageUrl = null
-                        isLoading = true
                         error = null
+                        // Keep the current screen visible while the trigger is in flight; only show
+                        // the loading spinner if there is no image to display yet.
+                        if (imageUrl.isNullOrBlank()) {
+                            isLoading = true
+                        }
 
                         if (trmnlDeviceConfigDataStore.hasTokenSync()) {
+                            val label = specialFunctionLabel(configuredSpecialFunction)
+                            specialFunctionFeedback =
+                                TrmnlMirrorDisplayScreen.SnackbarMessage(
+                                    id = System.nanoTime(),
+                                    message =
+                                        if (label != null) {
+                                            "Running special function: $label…"
+                                        } else {
+                                            "Running special function…"
+                                        },
+                                )
                             Timber.d("Triggering configured special function via WorkManager")
                             trmnlWorkScheduler.startOneTimeImageRefreshWork(
                                 loadNextPlaylistImage = true,
@@ -429,6 +461,14 @@ class TrmnlMirrorDisplayPresenter(
                             isLoading = false
                             Timber.w("Special function failed: No access token found")
                         }
+                    }
+
+                    TrmnlMirrorDisplayScreen.Event.SpecialFunctionInfoRequested -> {
+                        showSpecialFunctionInfo = true
+                    }
+
+                    TrmnlMirrorDisplayScreen.Event.SpecialFunctionInfoDismissed -> {
+                        showSpecialFunctionInfo = false
                     }
 
                     is TrmnlMirrorDisplayScreen.Event.ImageLoadingError -> {
@@ -503,6 +543,16 @@ fun TrmnlMirrorDisplayContent(
             snackbarHostState.showSnackbar(
                 message = message,
                 duration = SnackbarDuration.Long,
+            )
+        }
+    }
+
+    // Show snackbar feedback when a special function trigger is started
+    LaunchedEffect(state.specialFunctionFeedback) {
+        state.specialFunctionFeedback?.let { feedback ->
+            snackbarHostState.showSnackbar(
+                message = feedback.message,
+                duration = SnackbarDuration.Short,
             )
         }
     }
@@ -623,6 +673,15 @@ fun TrmnlMirrorDisplayContent(
                 hostState = snackbarHostState,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
+
+            if (state.showSpecialFunctionInfo) {
+                SpecialFunctionInfoDialog(
+                    configuredSpecialFunction = state.configuredSpecialFunction,
+                    onDismiss = {
+                        state.eventSink(TrmnlMirrorDisplayScreen.Event.SpecialFunctionInfoDismissed)
+                    },
+                )
+            }
         }
     }
 }

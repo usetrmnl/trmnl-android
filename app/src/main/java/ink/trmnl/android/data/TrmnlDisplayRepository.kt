@@ -105,8 +105,13 @@ class TrmnlDisplayRepository(
                         httpResponseMetadata = extractHttpResponseMetadata(result),
                     )
 
-                // If response was successful and has an image URL, save to data store
-                if (response.status.isHttpOk() && displayInfo.imageUrl.isNotEmpty()) {
+                // If response was successful and has an image URL, save to data store.
+                // Do not cache the `empty_state` placeholder returned for special-function triggers;
+                // the rendered screen arrives on a later check-in.
+                val isSpecialFunctionPlaceholder =
+                    specialFunction != null &&
+                        response.imageFileName.equals(EMPTY_STATE_IMAGE_FILENAME, ignoreCase = true)
+                if (response.status.isHttpOk() && displayInfo.imageUrl.isNotEmpty() && !isSpecialFunctionPlaceholder) {
                     imageMetadataStore.saveImageMetadata(
                         displayInfo.imageUrl,
                         displayInfo.refreshIntervalSeconds,
