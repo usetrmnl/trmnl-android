@@ -228,8 +228,14 @@ class TrmnlImageRefreshWorker(
             }
 
             // Persist the configured special function reported by the server so the overlay can show it.
-            // The `/api/current_screen` response does not include this field, so null leaves the last known value intact.
-            trmnlDisplayInfo.specialFunction?.let { configuredSpecialFunction ->
+            // - Regular `/api/display` responses include `special_function`.
+            // - Special function trigger responses only include the executed `action` (and may omit
+            //   `special_function`), so fall back to `action` when we sent a trigger.
+            // - `/api/current_screen` responses include neither field, so null leaves the last known value intact.
+            val reportedSpecialFunction =
+                trmnlDisplayInfo.specialFunction
+                    ?: specialFunction?.let { trmnlDisplayInfo.action }
+            reportedSpecialFunction?.let { configuredSpecialFunction ->
                 trmnlDeviceConfigDataStore.saveSpecialFunction(configuredSpecialFunction)
             }
 

@@ -1150,6 +1150,40 @@ class TrmnlImageRefreshWorkerTest {
         }
 
     @Test
+    fun `doWork persists action as configured function when trigger response omits special_function`() =
+        runTest {
+            // Arrange
+            every { trmnlDeviceConfigDataStore.deviceConfigFlow } returns MutableStateFlow(byodDeviceConfig)
+            every { workerParameters.inputData } returns
+                workDataOf(
+                    PARAM_REFRESH_WORK_TYPE to RefreshWorkType.ONE_TIME.name,
+                    PARAM_LOAD_NEXT_PLAYLIST_DISPLAY_IMAGE to true,
+                    PARAM_SPECIAL_FUNCTION to "true",
+                )
+
+            // Real trigger response shape: includes `action` but no `special_function`
+            val successfulResponse =
+                TrmnlDisplayInfo(
+                    status = HTTP_200,
+                    trmnlDeviceType = TrmnlDeviceType.BYOD,
+                    imageUrl = validImageUrl,
+                    imageFileName = "empty_state",
+                    refreshIntervalSeconds = null,
+                    specialFunction = null,
+                    action = "identify",
+                )
+            coEvery { displayRepository.getNextDisplayData(any(), "true") } returns successfulResponse
+            coEvery { trmnlDeviceConfigDataStore.shouldUpdateRefreshRate(any()) } returns false
+
+            // Act
+            val result = worker.doWork()
+
+            // Assert
+            assertThat(result).isInstanceOf(ListenableWorker.Result.Success::class.java)
+            coVerify { trmnlDeviceConfigDataStore.saveSpecialFunction("identify") }
+        }
+
+    @Test
     fun `doWork does not clear special function when response does not include it`() =
         runTest {
             // Arrange - TRMNL mirror path uses current_screen response, which has no special_function

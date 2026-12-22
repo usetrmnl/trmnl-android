@@ -35,6 +35,15 @@ private val Context.deviceConfigStore: DataStore<Preferences> by preferencesData
 )
 
 /**
+ * Returns true when two configs point to the same device (identity fields only; excludes refresh rate).
+ */
+private fun TrmnlDeviceConfig.hasSameDeviceIdentity(other: TrmnlDeviceConfig): Boolean =
+    type == other.type &&
+        apiBaseUrl == other.apiBaseUrl &&
+        apiAccessToken == other.apiAccessToken &&
+        deviceMacId == other.deviceMacId
+
+/**
  * Manages device configuration settings for the TRMNL application.
  *
  * This class provides methods for storing, retrieving, and managing the device configuration
@@ -359,6 +368,16 @@ class TrmnlDeviceConfigDataStore(
             )
             val configJson = deviceConfigAdapter.toJson(config)
             context.deviceConfigStore.edit { preferences ->
+                val previousConfig =
+                    preferences[CONFIG_JSON_KEY]?.let { previousJson ->
+                        try {
+                            deviceConfigAdapter.fromJson(previousJson)
+                        } catch (e: Exception) {
+                            Timber.tag(TAG).e(e, "Failed to parse previous device config")
+                            null
+                        }
+                    }
+
                 // Save as JSON for future use
                 preferences[CONFIG_JSON_KEY] = configJson
 
@@ -378,8 +397,12 @@ class TrmnlDeviceConfigDataStore(
                     preferences[IS_MASTER_DEVICE_KEY] = isMaster.toString()
                 } ?: preferences.remove(IS_MASTER_DEVICE_KEY)
 
-                // Clear previously known special function (server-reported) since device config changed
-                preferences.remove(SPECIAL_FUNCTION_KEY)
+                // Clear the server-reported special function only when the device identity changes.
+                // Saving the same config (e.g. the initial settings save right after token validation
+                // already fetched `/api/display`) must keep the freshly reported value.
+                if (previousConfig != null && !previousConfig.hasSameDeviceIdentity(config)) {
+                    preferences.remove(SPECIAL_FUNCTION_KEY)
+                }
             }
             Timber.tag(TAG).d("Device config saved successfully")
         } catch (e: Exception) {

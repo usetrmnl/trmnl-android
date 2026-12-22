@@ -992,18 +992,41 @@ class TrmnlDeviceConfigDataStoreTest {
         }
 
     @Test
-    fun `saveDeviceConfig clears previously saved special function`() =
+    fun `saveDeviceConfig preserves special function on first save and same-device save`() =
         runTest {
+            // Real flow: token validation fetches `/api/display` and stores special function
+            // before the settings screen saves the config for the first time.
             deviceConfigDataStore.saveSpecialFunction("identify")
 
-            deviceConfigDataStore.saveDeviceConfig(
+            val config =
                 TrmnlDeviceConfig(
                     type = TrmnlDeviceType.BYOD,
                     apiAccessToken = "test-token",
                     apiBaseUrl = AppConfig.TRMNL_API_SERVER_BASE_URL,
                     refreshRateSecs = 600,
-                ),
-            )
+                )
+            deviceConfigDataStore.saveDeviceConfig(config)
+            assertThat(deviceConfigDataStore.specialFunctionFlow.first()).isEqualTo("identify")
+
+            // Re-saving the same device config (e.g. refresh rate changed) should preserve it
+            deviceConfigDataStore.saveDeviceConfig(config.copy(refreshRateSecs = 900))
+            assertThat(deviceConfigDataStore.specialFunctionFlow.first()).isEqualTo("identify")
+        }
+
+    @Test
+    fun `saveDeviceConfig clears special function when device identity changes`() =
+        runTest {
+            val config =
+                TrmnlDeviceConfig(
+                    type = TrmnlDeviceType.BYOD,
+                    apiAccessToken = "test-token",
+                    apiBaseUrl = AppConfig.TRMNL_API_SERVER_BASE_URL,
+                    refreshRateSecs = 600,
+                )
+            deviceConfigDataStore.saveDeviceConfig(config)
+            deviceConfigDataStore.saveSpecialFunction("identify")
+
+            deviceConfigDataStore.saveDeviceConfig(config.copy(apiAccessToken = "different-token"))
 
             assertThat(deviceConfigDataStore.specialFunctionFlow.first()).isNull()
         }
