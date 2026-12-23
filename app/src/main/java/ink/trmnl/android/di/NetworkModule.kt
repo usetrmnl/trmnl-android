@@ -6,6 +6,7 @@ import com.slack.eithernet.integration.retrofit.ApiResultCallAdapterFactory
 import com.slack.eithernet.integration.retrofit.ApiResultConverterFactory
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
@@ -24,7 +25,8 @@ import java.util.concurrent.TimeUnit
 private const val CACHE_SIZE = 10 * 1024 * 1024L
 
 @ContributesTo(AppScope::class)
-interface NetworkModule {
+@BindingContainer
+object NetworkModule {
     @Provides
     @SingleIn(AppScope::class)
     fun provideRateLimitInterceptor(): RateLimitInterceptor = RateLimitInterceptor()

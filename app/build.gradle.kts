@@ -1,3 +1,5 @@
+@file:OptIn(dev.zacsweers.metro.gradle.ExperimentalMetroGradleApi::class)
+
 import java.util.Properties
 
 plugins {
@@ -193,7 +195,6 @@ dependencies {
     implementation(libs.androidx.window)
     implementation(libs.androidx.work.runtime.ktx)
 
-    implementation(libs.circuit.codegen.annotations)
     implementation(libs.circuit.foundation)
     implementation(libs.circuit.overlay)
     implementation(libs.circuitx.android)
@@ -203,7 +204,6 @@ dependencies {
     implementation(libs.androidx.compose.materialWindow)
     implementation(libs.androidx.adaptive)
     implementation(libs.core.ktx)
-    ksp(libs.circuit.codegen)
 
     implementation(libs.metrox.android)
 
@@ -252,8 +252,9 @@ dependencies {
     testImplementation(libs.test.turbine)
 }
 
-ksp {
-    arg("circuit.codegen.mode", "metro")
+// Generate Circuit Presenter/Ui factories with Metro's compiler plugin instead of Circuit's KSP processor
+metro {
+    enableCircuitCodegen.set(true)
 }
 
 // Enable dynamic agent loading for tests needed by MockK
