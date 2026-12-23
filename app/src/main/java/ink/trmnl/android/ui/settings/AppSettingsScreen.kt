@@ -83,6 +83,11 @@ import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import com.slack.circuit.runtime.rememberAnsweringNavigator
 import com.slack.circuit.runtime.screen.ParcelableScreen
+import com.slack.circuitx.adaptive.ExperimentalCircuitAdaptiveApi
+import com.slack.circuitx.adaptive.LocalPaneRole
+import com.slack.circuitx.adaptive.PaneRole
+import com.slack.circuitx.adaptive.PaneScreen
+import com.slack.circuitx.adaptive.PaneStyle
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -148,10 +153,15 @@ import java.time.format.DateTimeFormatter
  * - Manage display preferences
  * - Validate settings before saving
  */
+@OptIn(ExperimentalCircuitAdaptiveApi::class)
 @Parcelize
 data class AppSettingsScreen(
     val returnToMirrorAfterSave: Boolean = false,
-) : ParcelableScreen {
+) : ParcelableScreen,
+    PaneScreen {
+    override val paneStyle: PaneStyle
+        get() = PaneStyle.Supporting
+
     data class State(
         val deviceType: TrmnlDeviceType,
         val serverBaseUrl: String,
@@ -305,6 +315,7 @@ internal suspend fun TrmnlDeviceConfigDataStore.saveValidatedConfig(
  * Presenter for the [AppSettingsScreen].
  * Manages the screen's state and handles events from the UI.
  */
+@OptIn(ExperimentalCircuitAdaptiveApi::class)
 @AssistedInject
 class AppSettingsPresenter(
     @Assisted private val navigator: Navigator,
@@ -329,6 +340,7 @@ class AppSettingsPresenter(
         var deviceSetupMessage by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
         val focusManager = LocalFocusManager.current
+        val paneRole = LocalPaneRole.current
 
         val nextRefreshInfo by produceState<NextImageRefreshDisplayInfo?>(null) {
             trmnlWorkScheduler.getScheduledWorkInfo().collectLatest { workInfo ->
@@ -564,7 +576,14 @@ class AppSettingsPresenter(
                                 trmnlWorkScheduler.updateRefreshInterval(result.refreshRateSecs)
 
                                 if (screen.returnToMirrorAfterSave) {
-                                    navigator.goTo(TrmnlMirrorDisplayScreen)
+                                    // In a split-pane layout the display is already visible in the primary
+                                    // pane, so close the settings pane instead of opening another display
+                                    // screen inside the supporting pane.
+                                    if (paneRole == PaneRole.DetailRoot) {
+                                        navigator.pop()
+                                    } else {
+                                        navigator.goTo(TrmnlMirrorDisplayScreen)
+                                    }
                                 } else {
                                     navigator.pop()
                                 }

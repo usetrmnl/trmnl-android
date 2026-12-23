@@ -51,6 +51,8 @@ import com.slack.circuit.runtime.CircuitUiState
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import com.slack.circuit.runtime.screen.ParcelableScreen
+import com.slack.circuitx.adaptive.ExperimentalCircuitAdaptiveApi
+import com.slack.circuitx.adaptive.LocalPaneState
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -503,6 +505,7 @@ class TrmnlMirrorDisplayPresenter(
     }
 }
 
+@OptIn(ExperimentalCircuitAdaptiveApi::class)
 @CircuitInject(TrmnlMirrorDisplayScreen::class, AppScope::class)
 @Inject
 @Composable
@@ -559,8 +562,10 @@ fun TrmnlMirrorDisplayContent(
         }
     }
 
-    // Apply fullscreen mode and keep screen on
-    FullScreenMode(enabled = true, keepScreenOn = true)
+    // Apply fullscreen mode and keep screen on. In a split-pane layout, keep system bars visible
+    // so the settings/logs pane is usable beside the display.
+    val isSplitPane = LocalPaneState.current.isSplit
+    FullScreenMode(enabled = !isSplitPane, keepScreenOn = true)
 
     Surface {
         Box(

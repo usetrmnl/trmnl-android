@@ -7,7 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.runtime.remember
+import androidx.compose.material3.VerticalDivider
 import androidx.lifecycle.lifecycleScope
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -19,7 +19,8 @@ import com.slack.circuit.foundation.NavigableCircuitContent
 import com.slack.circuit.foundation.rememberCircuitNavigator
 import com.slack.circuit.overlay.ContentWithOverlays
 import com.slack.circuit.sharedelements.SharedElementTransitionLayout
-import com.slack.circuitx.gesturenavigation.GestureNavigationDecorationFactory
+import com.slack.circuitx.adaptive.ExperimentalCircuitAdaptiveApi
+import com.slack.circuitx.adaptive.rememberPaneNavigation
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
@@ -52,7 +53,7 @@ class MainActivity(
     private val circuit: Circuit,
     private val trmnlImageUpdateManager: TrmnlImageUpdateManager,
 ) : ComponentActivity() {
-    @OptIn(ExperimentalSharedTransitionApi::class)
+    @OptIn(ExperimentalSharedTransitionApi::class, ExperimentalCircuitAdaptiveApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -69,18 +70,22 @@ class MainActivity(
                     // registry-backed CircuitSaver used by ParcelableScreen/ParcelablePopResult.
                     val backStack = rememberSaveableBackStack(root = TrmnlMirrorDisplayScreen)
                     val navigator = rememberCircuitNavigator(backStack)
+                    // CircuitX adaptive pane navigation: single pane on phones, split panes on
+                    // tablet/foldable-width windows for screens marked as PaneScreen.
+                    val panes =
+                        rememberPaneNavigation(
+                            navigator = navigator,
+                            divider = { VerticalDivider() },
+                        )
 
                     // See https://slackhq.github.io/circuit/shared-elements/
                     SharedElementTransitionLayout {
                         // See https://slackhq.github.io/circuit/overlays/
                         ContentWithOverlays {
                             NavigableCircuitContent(
-                                navigator = navigator,
+                                navigator = panes.navigator,
                                 backStack = backStack,
-                                decoratorFactory =
-                                    remember(navigator) {
-                                        GestureNavigationDecorationFactory()
-                                    },
+                                decoration = panes.decoration,
                             )
                         }
                     }

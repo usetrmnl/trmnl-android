@@ -3,6 +3,7 @@ package ink.trmnl.android.di
 import com.slack.circuit.foundation.Circuit
 import com.slack.circuit.runtime.presenter.Presenter
 import com.slack.circuit.runtime.ui.Ui
+import com.slack.circuitx.gesturenavigation.GestureNavigationDecorationFactory
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Multibinds
 import dev.zacsweers.metro.Provides
@@ -39,6 +40,7 @@ interface CircuitModule {
                 .Builder()
                 .addPresenterFactories(presenterFactories)
                 .addUiFactories(uiFactories)
+                .setAnimatedNavDecoratorFactory(GestureNavigationDecorationFactory())
                 .build()
     }
 }
