@@ -41,8 +41,8 @@ import com.slack.circuit.runtime.CircuitUiEvent
 import com.slack.circuit.runtime.CircuitUiState
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
-import com.slack.circuit.runtime.screen.PopResult
-import com.slack.circuit.runtime.screen.Screen
+import com.slack.circuit.runtime.screen.ParcelablePopResult
+import com.slack.circuit.runtime.screen.ParcelableScreen
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -81,7 +81,7 @@ import kotlinx.parcelize.Parcelize
 @Parcelize
 data class DeviceModelSelectorScreen(
     val deviceType: TrmnlDeviceType,
-) : Screen {
+) : ParcelableScreen {
     /**
      * Represents the UI state for the [DeviceModelSelectorScreen].
      *
@@ -134,7 +134,7 @@ data class DeviceModelSelectorScreen(
     data class Result(
         val selectedModel: SupportedDeviceModel,
         val deviceType: TrmnlDeviceType,
-    ) : PopResult
+    ) : ParcelablePopResult
 }
 
 /**

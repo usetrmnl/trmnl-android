@@ -54,7 +54,7 @@ import com.slack.circuit.runtime.CircuitUiEvent
 import com.slack.circuit.runtime.CircuitUiState
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
-import com.slack.circuit.runtime.screen.Screen
+import com.slack.circuit.runtime.screen.ParcelableScreen
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -91,7 +91,7 @@ import androidx.compose.ui.text.intl.Locale as ComposeLocale
  * - Add test logs (debug builds only)
  */
 @Parcelize
-data object DisplayRefreshLogScreen : Screen {
+data object DisplayRefreshLogScreen : ParcelableScreen {
     /**
      * Represents the UI state for the [DisplayRefreshLogScreen].
      */

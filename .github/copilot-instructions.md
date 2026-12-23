@@ -7,8 +7,8 @@ This document provides essential information for GitHub Copilot agents working o
 **TRMNL Android** is a native Android application that displays TRMNL ePaper content on Android phones, tablets, and ePaper displays. The app connects to TRMNL or BYOS (Build Your Own Server) APIs, fetches display images periodically, and renders them on the device screen.
 
 **Key Statistics:**
-- Language: Kotlin 2.4.10 (100%)
-- Build System: Gradle 9.5.0 (AGP 9.3.1)
+- Language: Kotlin 2.4.21 (100%)
+- Build System: Gradle 9.9.3 (AGP 9.5.3)
 - Min SDK: 28 (Android 9.0 Pie)
 - Target SDK: 37 (Android 17.0)
 - Architecture: Modern Android with Jetpack Compose, Circuit UDF, Metro DI
@@ -56,9 +56,9 @@ This document provides essential information for GitHub Copilot agents working o
 ## Environment Requirements
 
 - **JDK Version:** 21 (OpenJDK 21 - Temurin distribution recommended)
-- **Gradle:** 9.5.0 (via wrapper, do NOT install manually)
+- **Gradle:** 9.9.3 (via wrapper, do NOT install manually)
 - **Android SDK:** Compile SDK 37
-- **Build Tools:** Managed by Gradle plugin (AGP 9.3.1)
+- **Build Tools:** Managed by Gradle plugin (AGP 9.5.3)
 
 **IMPORTANT:** Always use `./gradlew` (Gradle wrapper) - NEVER use a system-installed gradle.
 

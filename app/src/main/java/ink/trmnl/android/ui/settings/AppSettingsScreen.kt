@@ -82,7 +82,7 @@ import com.slack.circuit.runtime.CircuitUiState
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import com.slack.circuit.runtime.rememberAnsweringNavigator
-import com.slack.circuit.runtime.screen.Screen
+import com.slack.circuit.runtime.screen.ParcelableScreen
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -150,7 +150,7 @@ import java.time.format.DateTimeFormatter
 @Parcelize
 data class AppSettingsScreen(
     val returnToMirrorAfterSave: Boolean = false,
-) : Screen {
+) : ParcelableScreen {
     data class State(
         val deviceType: TrmnlDeviceType,
         val serverBaseUrl: String,

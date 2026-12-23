@@ -62,12 +62,14 @@ class MainActivity(
 
         setContent {
             TrmnlDisplayAppTheme {
-                // See https://slackhq.github.io/circuit/navigation/
-                val backStack = rememberSaveableBackStack(root = TrmnlMirrorDisplayScreen)
-                val navigator = rememberCircuitNavigator(backStack)
-
                 // See https://slackhq.github.io/circuit/circuit-content/
                 CircuitCompositionLocals(circuit) {
+                    // See https://slackhq.github.io/circuit/navigation/
+                    // Back stack must be created inside CircuitCompositionLocals so it inherits the
+                    // registry-backed CircuitSaver used by ParcelableScreen/ParcelablePopResult.
+                    val backStack = rememberSaveableBackStack(root = TrmnlMirrorDisplayScreen)
+                    val navigator = rememberCircuitNavigator(backStack)
+
                     // See https://slackhq.github.io/circuit/shared-elements/
                     SharedElementTransitionLayout {
                         // See https://slackhq.github.io/circuit/overlays/

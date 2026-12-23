@@ -45,7 +45,7 @@ import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.CircuitUiState
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
-import com.slack.circuit.runtime.screen.Screen
+import com.slack.circuit.runtime.screen.ParcelableScreen
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -67,7 +67,7 @@ import kotlinx.parcelize.Parcelize
  * Screen for displaying app information and links.
  */
 @Parcelize
-data object AppInfoScreen : Screen {
+data object AppInfoScreen : ParcelableScreen {
     data class State(
         val appVersion: String,
         val buildType: String,
