@@ -7,11 +7,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 TRMNL Android is a native Android app that displays TRMNL ePaper content on Android phones, tablets, and ePaper displays. It connects to TRMNL or BYOS (Build Your Own Server) APIs, fetches display images periodically, and renders them. The app can function as a mirror for existing TRMNL devices or as a standalone device.
 
 **Tech Stack:**
-- Language: Kotlin 2.4.10 (100%)
-- Build: Gradle 9.5.0 with AGP 9.3.1
+- Language: Kotlin 2.4.21 (100%)
+- Build: Gradle 9.9.3 with AGP 9.5.3
 - Min SDK: 28 (Android 9.0 Pie), Target SDK: 37 (Android 17.0)
-- UI: Jetpack Compose (BOM `2026.08.00`) with Circuit 0.36.1 UDF architecture (Slack's unidirectional data flow)
-- DI: Metro 1.4.2 (`dev.zacsweers.metro`) with MetroX Android for compile-time DI
+- UI: Jetpack Compose (BOM `2026.09.00`) with Circuit 0.40.0 UDF architecture (Slack's unidirectional data flow)
+- DI: Metro 1.6.0 (`dev.zacsweers.metro`) with MetroX Android for compile-time DI
 - Background Work: WorkManager 2.11.2 (15-minute minimum interval + 60-second scheduling buffer for background/`>= 15m` work) + `Sub15MinRefreshTicker` (lifecycle-scoped foreground ticker for `< 15m` active-screen refreshes)
 - Networking: Retrofit 3.0.0 + OkHttp 5.4.0 + Moshi 1.15.2
 - Image Loading: Coil 3.5.0 with OkHttp integration
@@ -282,7 +282,7 @@ The project uses optimized Gradle settings based on best practices from the [Now
 - **Authentication**: Token-based auth required (TRMNL access token or device ID/MAC address)
 - **BYOS Support**: Supports custom server URLs for BYOS (Build Your Own Server) installations
 - **Screen Wake Lock**: `FLAG_KEEP_SCREEN_ON` doesn't work reliably on ePaper tablets due to aggressive battery optimization
-- **Kotlin Version**: 2.4.10 (Metro removed the Dagger/KAPT compatibility constraint)
+- **Kotlin Version**: 2.4.21 (Metro removed the Dagger/KAPT compatibility constraint)
 - **No Product Flavors**: Only debug/release build types exist
 
 ## Copilot Instructions Context
