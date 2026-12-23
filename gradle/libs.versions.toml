@@ -33,7 +33,7 @@ ksp = "2.3.14"
 
 # Metro - compile-time DI framework powered by a Kotlin compiler plugin
 # https://github.com/ZacSweers/metro
-metro = "1.6.0"
+metro = "1.6.1"
 
 lifecycleRuntimeKtx = "2.11.0"
 
@@ -110,8 +110,6 @@ junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 # Circuit - ⚡️A Compose-driven architecture for Kotlin and Android applications.
 # https://github.com/slackhq/circuit/releases
-circuit-codegen = { group = "com.slack.circuit", name = "circuit-codegen", version.ref = "circuit" }
-circuit-codegen-annotations = { group = "com.slack.circuit", name = "circuit-codegen-annotations", version.ref = "circuit" }
 circuit-foundation = { group = "com.slack.circuit", name = "circuit-foundation", version.ref = "circuit" }
 circuit-overlay = { group = "com.slack.circuit", name = "circuit-overlay", version.ref = "circuit" }
 circuitx-android = { group = "com.slack.circuit", name = "circuitx-android", version.ref = "circuit" }

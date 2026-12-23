@@ -46,6 +46,7 @@ import com.slack.circuit.runtime.screen.ParcelableScreen
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.Inject
 import ink.trmnl.android.data.AppConfig.TRMNL_API_SERVER_BASE_URL
 import ink.trmnl.android.data.TrmnlDisplayRepository
 import ink.trmnl.android.di.AppScope
@@ -250,6 +251,7 @@ class DeviceModelSelectorPresenter(
  * Sets up the screen's structure including toolbar, model list, and loading/error states.
  */
 @CircuitInject(DeviceModelSelectorScreen::class, AppScope::class)
+@Inject
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DeviceModelSelectorContent(

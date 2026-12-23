@@ -11,7 +11,7 @@ TRMNL Android is a native Android app that displays TRMNL ePaper content on Andr
 - Build: Gradle 9.9.3 with AGP 9.5.3
 - Min SDK: 28 (Android 9.0 Pie), Target SDK: 37 (Android 17.0)
 - UI: Jetpack Compose (BOM `2026.09.00`) with Circuit 0.40.0 UDF architecture (Slack's unidirectional data flow)
-- DI: Metro 1.6.0 (`dev.zacsweers.metro`) with MetroX Android for compile-time DI
+- DI: Metro 1.6.1 (`dev.zacsweers.metro`) with MetroX Android for compile-time DI and Circuit codegen
 - Background Work: WorkManager 2.11.2 (15-minute minimum interval + 60-second scheduling buffer for background/`>= 15m` work) + `Sub15MinRefreshTicker` (lifecycle-scoped foreground ticker for `< 15m` active-screen refreshes)
 - Networking: Retrofit 3.0.0 + OkHttp 5.4.0 + Moshi 1.15.2
 - Image Loading: Coil 3.5.0 with OkHttp integration
@@ -144,7 +144,7 @@ app/src/main/java/ink/trmnl/android/
 - `@ContributesBinding(AppScope::class)` for binding implementations directly to interfaces (e.g., `PlayInAppReviewManager : InAppReviewManager`)
 - `@SingleIn(AppScope::class)` for app-scoped singletons
 - `@DependencyGraph(AppScope::class)` on `AppGraph` as the root component
-- Circuit integration: `arg("circuit.codegen.mode", "metro")`
+- Circuit integration: `metro { enableCircuitCodegen.set(true) }` (Metro generates Circuit factories; do not also apply Circuit's `circuit-codegen` KSP processor)
 
 **Background & Foreground Refresh Work:**
 - Hybrid refresh architecture: WorkManager with 15-minute minimum interval + 60-second scheduling buffer for background and `>= 15m` intervals (Android OS limitation), paired with `Sub15MinRefreshTicker` (scoped to `Lifecycle.State.RESUMED`) for exact `< 15m` active-screen refreshes and stale catch-up on resume

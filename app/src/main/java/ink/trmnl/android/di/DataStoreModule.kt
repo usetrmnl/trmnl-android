@@ -7,6 +7,7 @@ import androidx.datastore.dataStoreFile
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
+import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.Qualifier
@@ -25,6 +26,7 @@ import kotlinx.coroutines.SupervisorJob
 annotation class InAppReviewDataStore
 
 @ContributesTo(AppScope::class)
+@BindingContainer
 interface DataStoreModule {
     companion object {
         @Provides

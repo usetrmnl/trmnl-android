@@ -54,6 +54,7 @@ import com.slack.circuit.runtime.screen.ParcelableScreen
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.Inject
 import ink.trmnl.android.R
 import ink.trmnl.android.data.AppConfig.AUTO_HIDE_APP_CONFIG_WINDOW_MS
 import ink.trmnl.android.data.ImageMetadataStore
@@ -503,6 +504,7 @@ class TrmnlMirrorDisplayPresenter(
 }
 
 @CircuitInject(TrmnlMirrorDisplayScreen::class, AppScope::class)
+@Inject
 @Composable
 fun TrmnlMirrorDisplayContent(
     state: TrmnlMirrorDisplayScreen.State,
