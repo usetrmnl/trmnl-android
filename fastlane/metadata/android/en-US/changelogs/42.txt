@@ -1,0 +1,8 @@
+- Updated to the latest version (2.17.0)
+- Updated Circuit to 0.40.0
+- Metro to 1.6.1
+- and Kotlin to 2.4.21
+- Added Run Special Function action with info dialog and feedback
+- Added adaptive split-pane layout for tablets and foldables
+- Improved special function handling and refresh scheduling
+- Improved stability and build tooling
